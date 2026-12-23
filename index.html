@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fuego en ladera: mapa 3D de Chile</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--bg:#e9ede8;--tx:#15251f;--ln:#b9c4bc;--ac:#c2410c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14211c;--tx:#e6eee8;--ln:#3a4c43;--ac:#fb923c}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+body{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:100%;overflow:hidden}
+#map{height:100%;width:100%}aside{min-height:0}
+#aviso{position:fixed;left:8px;right:8px;top:8px;z-index:9;padding:10px;background:#7c2d12;color:#fff}
+#map{min-height:0}aside{overflow:auto;padding:12px;border-left:1px solid var(--ln)}
+h1{font-size:19px;margin:0 0 8px}h2{font-size:14px;margin:14px 0 6px;border-bottom:2px solid var(--ac)}
+select,button,input[type=range]{width:100%;margin:3px 0;padding:7px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln)}
+label{display:block;margin:3px 0}table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px solid var(--ln)}td+td{text-align:right;font-weight:700}
+.al{color:var(--ac);font-weight:700}small{opacity:.75}
+@media(max-width:700px){body{grid-template-columns:100%;grid-template-rows:55% 45%}aside{border:0;border-top:1px solid var(--ln)}}
+input:not([type=checkbox]):not([type=range]){width:100%;padding:7px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln)}
+.fila{display:grid;grid-template-columns:auto 1fr 44px;gap:6px;align-items:center}
+#editor{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}#editor[hidden]{display:none}
+#barra{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px}#barra>*{margin:0}#lienzo{max-width:100%;max-height:100%;min-height:0;margin:auto;touch-action:none}
+button,select{min-height:46px;border-radius:10px;touch-action:manipulation}button:active{transform:scale(.97);background:var(--ac)}input[type=range]{min-height:40px;accent-color:var(--ac)}input[type=checkbox]{width:22px;height:22px;vertical-align:middle}label{padding:4px 0}#sim{background:var(--ac);color:var(--bg);font-weight:700}
+nav{position:sticky;top:-12px;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--bg);padding:6px 0}nav button{margin:0;padding:4px}nav [aria-selected=true]{background:var(--ac);color:var(--bg);font-weight:700}section[hidden]{display:none}
+#player,#blinea{position:absolute;left:8px;right:8px;bottom:30px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-radius:12px;background:var(--bg)}#player[hidden],#blinea[hidden]{display:none}#blinea{bottom:auto;top:8px;right:56px}#blinea button{flex:1}#player button,#player select{width:auto;margin:0}#player input{margin:0;min-height:30px}
+html,body{height:100dvh}body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}aside{padding-bottom:calc(12px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+input,select{font-size:16px!important}nav button{font-size:13px}a{color:var(--ac)}#visor{width:100%;border-radius:10px;background:#000}
+#grande{position:absolute;left:8px;bottom:80px;z-index:4;width:auto}body.solomapa{grid-template-columns:100%!important;grid-template-rows:100%!important}body.solomapa aside{display:none}
+@media(min-width:1100px){body{grid-template-columns:minmax(0,1fr) 400px}}
+@media(max-height:500px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:100%}aside{border-left:1px solid var(--ln);border-top:0}}
+#sos{position:absolute;left:8px;top:64px;z-index:6;width:auto;background:#b91c1c;color:#fff;font-weight:700}#dsos{width:min(92vw,360px);background:var(--bg);color:var(--tx);border:2px solid #b91c1c;border-radius:14px}#dsos a{display:block;padding:14px;margin:6px 0;border:1px solid var(--ln);border-radius:10px;text-decoration:none;color:var(--tx);font-size:17px}
+</style></head><body>
+<div id="map"></div><button id="sos">🚨 Emergencias</button><dialog id="dsos"><h2>Llamar a emergencias</h2><a href="tel:132">📞 Bomberos <b>132</b></a><a href="tel:130">📞 CONAF <b>130</b></a><a href="tel:133">📞 Carabineros <b>133</b></a><a href="tel:131">📞 Ambulancia SAMU <b>131</b></a>
+<a href="https://youtube.com/@proyectoojosdeaguilachile" target="_blank" rel="noopener">▶ Ver cámaras Ojo de Águila en YouTube</a><p id="coord"></p><button id="csos">Cerrar</button></dialog>
+<button id="grande">Mapa completo</button>
+<div id="editor" hidden><div id="barra">
+<select id="sello" aria-label="Herramienta"><option value="">Lápiz</option><option value="⚓ Ancla">Ancla</option><option value="➜ Vía de escape">Vía de escape</option><option value="✚ Zona de seguridad">Zona de seguridad</option><option value="👁 Observador">Observador</option><option value="🔥 Foco">Foco</option><option value="🚒 Carro">Carro</option><option value="*">Texto libre</option></select>
+<select id="color" aria-label="Color"><option value="#ff3b30">Rojo</option><option value="#ffd60a">Amarillo</option><option value="#32d74b">Verde</option><option value="#40c8ff">Azul</option><option value="#ffffff">Blanco</option></select>
+<button id="deshacer">Deshacer</button><button id="bajar">Guardar imagen</button><button id="cerrar">Cerrar</button></div><canvas id="lienzo"></canvas></div>
+<div id="aviso" hidden></div>
+<script>
+function avisar(t){const a=document.getElementById('aviso');a.textContent=t;a.hidden=false}
+window.addEventListener('error',()=>{if(!window.maplibregl)avisar('No se pudo cargar el motor de mapas. Abre este archivo en Chrome o Safari con internet, no en la vista previa del chat.');else avisar('El mapa no pudo iniciar. Prueba en Chrome con la aceleración gráfica activada.')},true);
+</script>
+<aside>
+<h1>Fuego en ladera</h1>
+<select id="zona" aria-label="Zona">
+<option value="-71.55,-33.05">Valparaíso y Viña del Mar</option>
+<option value="-70.55,-33.45">Santiago, precordillera</option>
+<option value="-71.95,-34.4">Pichilemu, secano costero</option>
+<option value="-72.3,-35.5">Maule costero</option>
+<option value="-72.95,-36.85">Concepción y Biobío</option>
+<option value="-72.6,-38.0">Araucanía, malleco</option>
+</select>
+<select id="base" aria-label="Mapa base"><option value="sat">Satélite</option><option value="topo">Topográfico con curvas de nivel</option></select>
+<label><input type="checkbox" id="veg"> Cobertura vegetal (Sentinel-2, Esri)</label>
+<label><input type="checkbox" id="focos" checked> Focos de calor recientes (NASA VIIRS)</label>
+<small>Vegetación: verde árboles, beige matorral y pradera, amarillo cultivo, rojo urbano, azul agua.</small>
+<h2>Lugares</h2><input id="q" placeholder="Buscar lugar en Chile" aria-label="Buscar lugar"><button id="buscar">Buscar y guardar</button><button id="lug">Agregar lugar en el mapa</button><div id="lista"></div>
+<h2>Entrenamiento</h2><button id="foto">Tomar foto del mapa y dibujar</button>
+<h2>Ojo de águila (experimental)</h2><p>Apunta la cámara al horizonte o carga un video. Avisa si ve algo parecido a humo, solo con la app abierta.</p>
+<button id="camara">Vigilar con la cámara</button><label>O probar con un video<input type="file" id="archivo" accept="video/*"></label><button id="apagar">Apagar</button>
+<video id="video" playsinline muted loop hidden></video><canvas id="visor" width="160" height="90" hidden></canvas><p id="estado" aria-live="assertive">Vigía apagado.</p>
+<p><a href="https://youtube.com/@proyectoojosdeaguilachile" target="_blank" rel="noopener">▶ Ver cámaras Ojo de Águila en YouTube</a></p>
+<p><small>Puede confundir nubes, niebla o polvo con humo, y no ver humo real. No reemplaza a una torre de vigilancia.</small></p>
+<h2>Análisis del punto</h2>
+<div id="info">Toca el mapa para analizar un sector.</div>
+<div id="hora" hidden><label for="h">Pronóstico: <b id="hl"></b></label><input type="range" id="h" min="0" max="47" value="0"></div>
+<h2>Simulador de incendio</h2>
+<label>Incendio real<select id="caso"><option value="">Elegir (opcional)</option><option value="-71.49,-33.08,2024-02-02">Valparaíso y Viña, febrero 2024</option><option value="-72.36,-35.51,2017-01-25">Santa Olga, enero 2017</option></select></label>
+<label>Fecha<input type="date" id="fecha"></label><button id="real">Cargar clima de esa fecha en el punto</button>
+<label>Combustible<select id="comb"><option value="0">Según vegetación del mapa</option><option value="1">Pasto corto</option><option value="3">Pasto alto</option><option value="4">Matorral denso</option><option value="5">Matorral</option><option value="8">Hojarasca de bosque</option><option value="10">Bosque con sotobosque</option></select></label>
+<label>Vegetación viva<select id="vivo"><option value="0.7">Muy seca (sequía)</option><option value="0.9" selected>Seca (verano)</option><option value="1.5">Verde (primavera)</option></select></label>
+<label>Clima<select id="esc"><option value="pro">Pronóstico desde la hora elegida</option><option value="ext">Extremo: 35 °C, 15 %, 45 km/h</option></select></label>
+<label>Duración<select id="dur"><option value="1">1 hora</option><option value="3" selected>3 horas</option><option value="6">6 horas</option><option value="12">12 horas</option></select></label>
+<button id="sim">Simular desde el punto marcado</button><label>Línea cortafuego (hasta suelo mineral)<select id="ancho"><option value="1">Manual, 1 m</option><option value="3" selected>Manual reforzada, 3 m</option><option value="6">Con maquinaria, 6 m</option><option value="30">Cortafuego preventivo, 30 m</option></select></label><button id="cor">Trazar línea</button><button id="borrar">Borrar líneas</button>
+<input type="range" id="t" min="0" value="0" hidden aria-label="Tiempo de simulación"><div id="res" aria-live="polite"></div>
+<small>Amarillo: frente activo. Naranjo a rojo oscuro: más intensidad. No incluye pavesas (focos secundarios), fuego de copas ni combate.</small>
+<p><small>Apoyo para estudio y capacitación. No reemplaza la observación en terreno ni las indicaciones de CONAF, SENAPRED o el jefe de incidente.</small></p>
+</aside>
+<script>
+const $=id=>document.getElementById(id);
+const r=(tiles,extra)=>({type:'raster',tiles:[tiles],tileSize:256,...extra});
+const dem={type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14};
+const map=new maplibregl.Map({container:'map',preserveDrawingBuffer:true,center:[-71.55,-33.05],zoom:11.5,pitch:62,maxPitch:80,style:{version:8,
+sources:{dem,dem2:{...dem},
+sat:r('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxzoom:18,attribution:'Esri'}),
+topo:r('https://a.tile.opentopomap.org/{z}/{x}/{y}.png',{maxzoom:16,attribution:'OpenTopoMap, OpenStreetMap'}),
+veg:r('https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/exportImage?f=image&format=png32&bboxSR=3857&imageSR=3857&size=256,256&bbox={bbox-epsg-3857}',{attribution:'Impact Observatory, Esri'}),
+focos:r('https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_Thermal_Anomalies_375m_All,VIIRS_NOAA20_Thermal_Anomalies_375m_All&STYLES=&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true',{attribution:'NASA GIBS'})},
+layers:[{id:'sat',type:'raster',source:'sat'},{id:'topo',type:'raster',source:'topo',layout:{visibility:'none'}},
+{id:'veg',type:'raster',source:'veg',layout:{visibility:'none'},paint:{'raster-opacity':.55}},
+{id:'sombra',type:'hillshade',source:'dem2',paint:{'hillshade-exaggeration':.25}},
+{id:'focos',type:'raster',source:'focos'}],
+terrain:{source:'dem',exaggeration:1.4}}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}));
+map.addControl(new maplibregl.ScaleControl());
+let cargadas=0;map.on('data',e=>{if(e.tile){cargadas++;document.getElementById('aviso').hidden=true}});
+setTimeout(()=>{if(!cargadas)avisar('No llegan las imágenes del mapa. La vista previa del chat las bloquea: abre la app en el navegador con internet.')},9000);
+const ver=(id,v)=>map.setLayoutProperty(id,'visibility',v?'visible':'none');
+$('zona').onchange=e=>map.flyTo({center:e.target.value.split(',').map(Number),zoom:11.5,pitch:62});
+$('base').onchange=e=>{ver('sat',e.target.value==='sat');ver('topo',e.target.value==='topo')};
+$('veg').onchange=e=>ver('veg',e.target.checked);
+$('focos').onchange=e=>ver('focos',e.target.checked);
+
+let P=null,marker=null,turno=0;
+const rumbo=a=>['N','NE','E','SE','S','SO','O','NO'][Math.round(((a%360)+360)%360/45)%8];
+const dif=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const json=async u=>{const x=await fetch(u);if(!x.ok)throw Error(x.status);return x.json()};
+
+map.on('click',async e=>{
+ if(modoLugar){modoLugar=false;$('lug').textContent='Agregar lugar en el mapa';nuevoLugar(e.lngLat.lng,e.lngLat.lat);return}
+ if(modoCorta){actual.pts.push([e.lngLat.lng,e.lngLat.lat]);verLineas();return}
+ const {lng,lat}=e.lngLat,n=++turno,d=90,dy=d/111320,dx=dy/Math.cos(lat*Math.PI/180);
+ marker?.remove();marker=new maplibregl.Marker({color:'#c2410c'}).setLngLat(e.lngLat).addTo(map);
+ $('info').textContent='Consultando terreno y clima…';$('hora').hidden=true;
+ try{
+  const [el,w]=await Promise.all([
+   json(`https://api.open-meteo.com/v1/elevation?latitude=${[lat,lat+dy,lat-dy,lat,lat]}&longitude=${[lng,lng,lng,lng+dx,lng-dx]}`),
+   json(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&forecast_hours=48&timezone=America%2FSantiago`)]);
+  if(n!==turno)return;
+  const [z,no,su,es,oe]=el.elevation,gx=(es-oe)/(2*d),gy=(no-su)/(2*d);
+  P={lng,lat,z,pend:Math.hypot(gx,gy)*100,sube:(Math.atan2(gx,gy)*180/Math.PI+360)%360,w:w.hourly};
+  $('hora').hidden=false;pintar();
+ }catch(err){if(n===turno)$('info').textContent='No se pudieron cargar los datos. Revisa tu conexión y toca el mapa otra vez.'}
+});
+$('h').oninput=()=>P&&pintar();
+
+function pintar(){
+ const i=+$('h').value,w=P.w,T=w.temperature_2m[i],H=w.relative_humidity_2m[i],V=w.wind_speed_10m[i],D=w.wind_direction_10m[i],G=w.wind_gusts_10m[i];
+ $('hl').textContent=w.time[i].replace('T',' ');
+ const hacia=(D+180)%360,expo=(P.sube+180)%360,plano=P.pend<5;
+ const a=[];
+ if(T>30)a.push('Temperatura sobre 30 °C');
+ if(H<30)a.push('Humedad bajo 30 %');
+ if(V>30)a.push('Viento sobre 30 km/h');
+ const regla=a.length;
+ if(P.pend>30)a.push('Pendiente fuerte: avance rápido ladera arriba y material rodante');
+ if(!plano&&V>10&&dif(hacia,P.sube)<45)a.push('Viento y pendiente alineados: posible carrera de fuego');
+ if(!plano&&(expo>=315||expo<=45))a.push('Exposición norte: combustible más seco');
+ const fila=(k,v)=>`<tr><td>${k}</td><td>${v}</td></tr>`;
+ $('info').innerHTML='<table>'+
+  fila('Altitud',Math.round(P.z)+' m')+
+  fila('Pendiente',Math.round(P.pend)+' %')+
+  fila('Exposición',plano?'Casi plano':rumbo(expo))+
+  fila('Temperatura',T+' °C')+
+  fila('Humedad relativa',H+' %')+
+  fila('Viento',V+' km/h desde el '+rumbo(D))+
+  fila('Rachas',G+' km/h')+
+  fila('El viento empuja hacia',rumbo(hacia))+
+  fila('La pendiente empuja hacia',plano?'Sin efecto claro':rumbo(P.sube))+
+  fila('Regla 30-30-30',regla+' de 3')+'</table>'+
+  a.map(x=>`<p class="al">${x}</p>`).join('');
+ linea(hacia,plano?null:P.sube);
+}
+// Flechas: azul = viento, naranjo = pendiente
+function linea(viento,pend){
+ const f=(ang,c)=>{const k=600/111320,t=ang*Math.PI/180;return{type:'Feature',properties:{c},geometry:{type:'LineString',coordinates:[[P.lng,P.lat],[P.lng+k*Math.sin(t)/Math.cos(P.lat*Math.PI/180),P.lat+k*Math.cos(t)]]}}};
+ const data={type:'FeatureCollection',features:[f(viento,'#38bdf8'),...(pend===null?[]:[f(pend,'#fb923c')])]};
+ if(map.getSource('fl'))map.getSource('fl').setData(data);
+ else{map.addSource('fl',{type:'geojson',data});map.addLayer({id:'fl',type:'line',source:'fl',paint:{'line-color':['get','c'],'line-width':5}})}
+}
+// Combustibles Anderson: cargas t/acre [1h,10h,100h,vivo], SAV, altura ft, humedad de extinción, factor de viento
+const FM={1:[[.74,0,0,0],3500,1,.12,.36],3:[[3.01,0,0,0],1500,2.5,.25,.44],4:[[5.01,4.01,2,5.01],2000,6,.2,.55],5:[[1,.5,0,2],2000,2,.2,.42],8:[[1.5,1,2.5,0],2000,.2,.3,.2],10:[[3.01,2,5.01,2],2000,1,.25,.2]};
+// Humedad del combustible fino muerto (Simard)
+function hum(T,H){const F=T*1.8+32;return(H<10?.03229+.281073*H-.000578*H*F:H<50?2.22749+.160107*H-.01478*F:21.0606+.005565*H*H-.00035*H*F-.483199*H)/100}
+function roth(id,m1,vivo){const[w,sav,dep,mxd]=FM[id],p=w.map((v,i)=>({w:v*.04591,s:[sav,109,30,1500][i],m:i<3?m1+i*.01:vivo,c:i<3?0:1})).filter(x=>x.w);
+ const A=[0,0];p.forEach(x=>A[x.c]+=x.s*x.w);const At=A[0]+A[1];let wd=0,wl=0;p.forEach(x=>x.c?wl+=x.w*Math.exp(-500/x.s):wd+=x.w*Math.exp(-138/x.s));
+ const mx=[mxd,wl?Math.max(mxd,2.9*wd/wl*(1-m1/mxd)-.226):1];
+ const C=[0,1].map(c=>{let s=0,wn=0,m=0,q=0;p.filter(x=>x.c==c).forEach(x=>{const f=x.s*x.w/A[c];s+=f*x.s;wn+=f*x.w*.9445;m+=f*x.m;q+=f*Math.exp(-138/x.s)*(250+1116*x.m)});return{f:A[c]/At,s,wn,m,q}});
+ const s=C[0].f*C[0].s+C[1].f*C[1].s,W=p.reduce((a,x)=>a+x.w,0),b=W/dep/32,br=b/(3.348*s**-.8189),a=133*s**-.7913;
+ const G=s**1.5/(495+.0594*s**1.5)*br**a*Math.exp(a*(1-br));
+ let IR=0;C.forEach((c,i)=>{if(!c.f)return;const r=Math.min(1,c.m/mx[i]);IR+=G*c.wn*8000*(1-2.59*r+5.11*r*r-3.52*r**3)*.4174});
+ const R0=IR*Math.exp((.792+.681*Math.sqrt(s))*(b+.1))/(192+.2595*s)/(W/dep*(C[0].f*C[0].q+C[1].f*C[1].q));
+ return{R0,IR,s,b,br,C:7.47*Math.exp(-.133*s**.55),B:.02526*s**.54,E:.715*Math.exp(-.000359*s)}}
+// R máximo (m/min), rumbo (rad), excentricidad y largo de llama (m)
+function fuego(k,id,U10,hacia,gx,gy){const U=Math.min(U10/1.15*FM[id][4]*54.68,.9*k.IR),pw=U>0?k.C*U**k.B*k.br**-k.E:0,t=Math.hypot(gx,gy),ps=5.275*k.b**-.3*t*t,up=Math.atan2(gx,gy);
+ const x=pw*Math.sin(hacia)+ps*Math.sin(up),y=pw*Math.cos(hacia)+ps*Math.cos(up),phi=Math.hypot(x,y),R=k.R0*(1+phi);
+ const ue=(phi*k.br**k.E/k.C)**(1/k.B)*.00508,LB=Math.min(8,.936*Math.exp(.2566*ue)+.461*Math.exp(-.1548*ue)-.397);
+ return{R:R*.3048,dir:Math.atan2(x,y),e:Math.sqrt(Math.max(0,LB*LB-1))/LB,L:.45*(k.IR*384/k.s*R/60)**.46*.3048}}
+const N=121,CEL=50;let G=null,anim=null,corta=[],modoCorta=false;
+const img=u=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=u});
+const pix=i=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);return x.getImageData(0,0,c.width,c.height).data};
+async function terreno(lng,lat){
+ const dy=CEL/111320,dx=dy/Math.cos(lat*Math.PI/180),h=(N-1)/2,O=lng-h*dx,S=lat-h*dy,E=lng+h*dx,Nn=lat+h*dy,n=2**13,tiles={},z=new Float32Array(N*N);
+ const px=o=>(o+180)/360*n*256,py=a=>(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)/2*n*256;
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=px(O+i*dx),Y=py(Nn-j*dy),tx=X/256|0,ty=Y/256|0,key=tx+'/'+ty;
+  tiles[key]??=img(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/${key}.png`).then(pix);
+  const d=await tiles[key],p=((Y%256|0)*256+(X%256|0))*4;z[j*N+i]=d[p]*256+d[p+1]+d[p+2]/256-32768}
+ const box=[O-dx/2,S-dy/2,E+dx/2,Nn+dy/2];let veg=null;
+ try{const m=([o,a])=>[o*20037508.34/180,Math.log(Math.tan((90+a)*Math.PI/360))*6378137];
+  veg=pix(await img(`https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/exportImage?f=image&format=png32&bboxSR=3857&imageSR=3857&size=${N},${N}&bbox=${[...m([box[0],box[1]]),...m([box[2],box[3]])]}`))}catch(e){}
+ return{z,veg,O,Nn,dx,dy,box}}
+// color WorldCover -> modelo de combustible (0 = no arde)
+const CL=[[53,130,33,10],[239,207,168,5],[255,219,92,1],[135,209,158,3],[237,2,42,0],[237,233,228,0],[242,250,255,0],[26,91,171,0]];
+function comb(t){const u=+$('comb').value,f=new Uint8Array(N*N);
+ for(let c=0;c<N*N;c++){let v=u||5;if(t.veg){let best=1e9,m=5;for(const[r,g,b,id]of CL){const d=(t.veg[c*4]-r)**2+(t.veg[c*4+1]-g)**2+(t.veg[c*4+2]-b)**2;if(d<best){best=d;m=id}}v=m&&u?u:m}f[c]=v}
+ return f}
+const VEC=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
+function propagar(t,f,h0,dur){const T=new Float32Array(N*N).fill(Infinity),L=new Float32Array(N*N),V=new Float32Array(N*N),cache={},h=[];
+ const push=(k,c)=>{let i=h.push([k,c])-1;while(i){const p=(i-1)>>1;if(h[p][0]<=k)break;[h[i],h[p]]=[h[p],h[i]];i=p}};
+ const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){let a=2*i+1;if(a>=h.length)break;if(a+1<h.length&&h[a+1][0]<h[a][0])a++;if(h[i][0]<=h[a][0])break;[h[i],h[a]]=[h[a],h[i]];i=a}}return top};
+ const seg=[];lineas.forEach(l=>{const q=l.pts.map(([o,a])=>[(o-t.O)/t.dx,(t.Nn-a)/t.dy]);for(let k=1;k<q.length;k++)seg.push([q[k-1],q[k],l.w])});let saltos=0,detenido=0;
+ const ini=(N*N-1)/2,ext=$('esc').value==='ext',vivo=+$('vivo').value,w=P.w;T[ini]=0;push(0,ini);
+ while(h.length){const[t0,c]=pop();if(t0>T[c]||t0>dur||!f[c])continue;const i=c%N,j=c/N|0;if(!i||!j||i==N-1||j==N-1)continue;
+  const hr=Math.min(47,h0+(t0/60|0)),Tm=ext?35:w.temperature_2m[hr],H=ext?15:w.relative_humidity_2m[hr],Vv=ext?45:w.wind_speed_10m[hr],D=w.wind_direction_10m[hr];
+  const gx=(t.z[c+1]-t.z[c-1])/(2*CEL),gy=(t.z[c-N]-t.z[c+N])/(2*CEL),m=Math.max(.02,hum(Tm,H)-(gy<-.15?.01:0));
+  const k=cache[f[c]+'_'+m.toFixed(3)]??=roth(f[c],m,vivo),q=fuego(k,f[c],Vv,(D+180)*Math.PI/180,gx,gy);L[c]=q.L;V[c]=q.R;
+  if(q.R<=0)continue;
+  for(const[a,b]of VEC){const v=c+a+b*N,x=i+a,y=j+b;if(x<0||y<0||x>=N||y>=N||!f[v]||!f[c+Math.round(a/2)+Math.round(b/2)*N])continue;
+   const s=seg.find(([p1,p2])=>cruza([i,j],[x,y],p1,p2));if(s){if(q.L<=s[2]/1.5){detenido++;continue}saltos++}
+   const th=Math.atan2(a,-b)-q.dir,r=q.R*(1-q.e)/(1-q.e*Math.cos(th)),tn=t0+CEL*Math.hypot(a,b)/r;if(tn<T[v]){T[v]=tn;push(tn,v)}}}
+ return{T,L,V,saltos,detenido}}
+function dibujar(min){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);let n=0,L=0,V=0;
+ for(let k=0;k<N*N;k++){const t=G.r.T[k];if(t>min)continue;n++;L=Math.max(L,G.r.L[k]);V=Math.max(V,G.r.V[k]);
+  im.data.set(min-t<20?[255,230,60,240]:G.r.L[k]>2.4?[150,10,10,210]:G.r.L[k]>1.2?[225,60,0,200]:[245,140,0,190],k*4)}
+ x.putImageData(im,0,0);const big=document.createElement('canvas');big.width=big.height=N*4;big.getContext('2d').drawImage(c,0,0,N*4,N*4);const[o,s,e,nn]=G.t.box,url=big.toDataURL(),co=[[o,nn],[e,nn],[e,s],[o,s]];
+ if(map.getSource('sim'))map.getSource('sim').updateImage({url,coordinates:co});else{map.addSource('sim',{type:'image',url,coordinates:co});map.addLayer({id:'sim',type:'raster',source:'sim',paint:{'raster-fade-duration':0,'raster-resampling':'linear'}});if(map.getLayer('lc'))map.moveLayer('lc')}
+ const borde=G.r.T.some((t,k)=>t<=min&&(k%N<2||k%N>N-3||k<2*N||k>=N*N-2*N));
+ $('res').innerHTML=`<p><b>${(min/60).toFixed(1)} h:</b> ${Math.round(n*CEL*CEL/1e4)} ha. Avance máx. ${Math.round(V)} m/min, llama máx. ${L.toFixed(1)} m.</p>`+(L>2.4?'<p class="al">Llamas sobre 2,4 m: ataque directo no viable.</p>':'')+(borde?'<p class="al">El fuego salió del área de 6 km: la superficie está subestimada.</p>':'')+(G.r.saltos?'<p class="al">Las llamas superan la línea en algún sector: ensánchala o refuérzala.</p>':G.r.detenido?'<p><b>La línea frenó el frente donde la tocó.</b> Revisa si la rodea por los extremos.</p>':'')+(G.t.veg?'':'<p class="al">No se pudo leer la vegetación: se usa un solo combustible.</p>')}
+$('sim').onclick=async()=>{if(!P){$('res').textContent='Primero toca el mapa para elegir el punto de inicio.';return}
+ parar();$('res').textContent='Calculando…';
+ try{const t=await terreno(P.lng,P.lat),f=comb(t),dur=+$('dur').value*60;G={t,f,r:propagar(t,f,+$('h').value,dur)};
+  if(!f[(N*N-1)/2]){$('res').textContent='Ese punto no tiene combustible. Elige otro.';return}
+  $('t').max=dur;player.hidden=false;minuto=0;animar()}
+ catch(e){$('res').textContent='No se pudo simular: fallaron los datos de relieve. Revisa la conexión.'}};
+// Lugares con nombre (se guardan en este equipo)
+let lugares=[],pins=[],modoLugar=false,foto=null;
+try{lugares=JSON.parse(localStorage.getItem('lugares'))||[]}catch(e){}
+function pintarLugares(){pins.forEach(m=>m.remove());pins=[];$('lista').textContent='';
+ lugares.forEach((l,i)=>{if(l.on)pins.push(new maplibregl.Marker({color:'#2563eb'}).setLngLat([l.x,l.y]).setPopup(new maplibregl.Popup().setText(l.n)).addTo(map));
+  const d=document.createElement('div');d.className='fila';d.innerHTML='<input type="checkbox"><button></button><button>✕</button>';
+  const[c,ir,del]=d.children;c.checked=l.on;c.setAttribute('aria-label','Mostrar');ir.textContent=l.n;del.setAttribute('aria-label','Borrar');
+  c.onchange=()=>{l.on=c.checked;guardar()};ir.onclick=()=>map.flyTo({center:[l.x,l.y],zoom:13});del.onclick=()=>{if(confirm('¿Borrar '+l.n+'?')){lugares.splice(i,1);guardar()}};$('lista').append(d)})}
+function guardar(){try{localStorage.setItem('lugares',JSON.stringify(lugares))}catch(e){}pintarLugares()}
+function nuevoLugar(x,y,n){n=prompt('Nombre del lugar',n||'');if(n){lugares.push({n,x,y,on:true});guardar()}}
+$('lug').onclick=()=>{modoLugar=!modoLugar;$('lug').textContent=modoLugar?'Toca el mapa (cancelar)':'Agregar lugar en el mapa'};
+$('buscar').onclick=async()=>{const q=$('q').value.trim();if(!q)return;try{const[r]=await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=cl&q='+encodeURIComponent(q));
+ if(!r)return alert('No encontré ese lugar en Chile.');map.flyTo({center:[+r.lon,+r.lat],zoom:13});nuevoLugar(+r.lon,+r.lat,q)}catch(e){alert('La búsqueda falló. Intenta otra vez.')}};
+pintarLugares();
+// Clima real de un incendio pasado
+$('caso').onchange=e=>{if(!e.target.value)return;const[x,y,f]=e.target.value.split(',');$('fecha').value=f;map.flyTo({center:[+x,+y],zoom:12})};
+$('real').onclick=async()=>{if(!P||!$('fecha').value)return alert('Toca el punto de inicio en el mapa y elige una fecha.');
+ const p=P,f=$('fecha').value,f2=new Date(Date.parse(f)+2*864e5).toISOString().slice(0,10);
+ try{const w=(await json(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lng}&start_date=${f}&end_date=${f2}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=America%2FSantiago`)).hourly;
+  if(w.temperature_2m[13]==null)throw 0;p.w=w;$('h').max=w.time.length-24;$('h').value=13;$('esc').value='pro';pintar()}catch(e){alert('No hay clima disponible para esa fecha.')}};
+// Foto del mapa para dibujar
+const lz=$('lienzo'),cx=lz.getContext('2d');let pasos=[],dib=false;
+const xy=e=>{const r=lz.getBoundingClientRect();return[(e.clientX-r.left)*lz.width/r.width,(e.clientY-r.top)*lz.height/r.height]};
+const marca=()=>{pasos.push(cx.getImageData(0,0,lz.width,lz.height));if(pasos.length>15)pasos.shift()};
+function texto(t,x,y){const s=lz.width/28;cx.font=`bold ${s}px system-ui`;cx.fillStyle='#000c';cx.fillRect(x-6,y-s,cx.measureText(t).width+12,s*1.35);cx.fillStyle=$('color').value;cx.fillText(t,x,y)}
+$('foto').onclick=()=>{const c=map.getCanvas(),k=c.width/c.clientWidth;lz.width=c.width;lz.height=c.height;cx.drawImage(c,0,0);
+ lugares.filter(l=>l.on).forEach(l=>{const p=map.project([l.x,l.y]);texto('● '+l.n,p.x*k,p.y*k)});pasos=[];$('editor').hidden=false};
+lz.onpointerdown=e=>{const[x,y]=xy(e);marca();let t=$('sello').value;
+ if(t){if(t==='*')t=prompt('Texto de la guía')||'';if(t)texto(t,x,y);return}
+ dib=true;lz.setPointerCapture(e.pointerId);cx.strokeStyle=$('color').value;cx.lineWidth=lz.width/130;cx.lineCap=cx.lineJoin='round';cx.beginPath();cx.moveTo(x,y)};
+lz.onpointermove=e=>{if(dib){cx.lineTo(...xy(e));cx.stroke()}};lz.onpointerup=lz.onpointercancel=()=>dib=false;
+$('deshacer').onclick=()=>pasos.length&&cx.putImageData(pasos.pop(),0,0);
+$('cerrar').onclick=()=>$('editor').hidden=true;
+$('bajar').onclick=()=>{const a=document.createElement('a');a.download='entrenamiento.png';a.href=lz.toDataURL();a.click()};
+// Líneas continuas sin combustible
+let lineas=[],actual=null;
+function verLineas(){const data={type:'FeatureCollection',features:lineas.filter(l=>l.pts.length).map(l=>({type:'Feature',properties:{w:l.w},geometry:l.pts.length>1?{type:'LineString',coordinates:l.pts}:{type:'Point',coordinates:l.pts[0]}}))};
+ if(map.getSource('lc'))map.getSource('lc').setData(data);else{map.addSource('lc',{type:'geojson',data});map.addLayer({id:'lc',type:'line',source:'lc',paint:{'line-color':'#c8a06a','line-width':['interpolate',['linear'],['get','w'],1,4,30,12]}});map.addLayer({id:'lcp',type:'circle',source:'lc',paint:{'circle-radius':5,'circle-color':'#fff'}})}
+ if(map.getLayer('sim'))map.moveLayer('lc')}
+const lado=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const cruza=(a,b,c,d)=>lado(a,b,c)*lado(a,b,d)<=0&&lado(c,d,a)*lado(c,d,b)<=0&&(lado(a,b,c)||lado(a,b,d));
+const div=(id,html)=>{const d=document.createElement('div');d.id=id;d.hidden=true;d.innerHTML=html;map.getContainer().append(d);return d};
+const barraLinea=div('blinea','<button id="punto">Deshacer punto</button><button id="listo">Terminar línea</button>');
+const player=div('player','<button id="play">Pausa</button><select id="vel" aria-label="Velocidad"><option value="0.5">Lento</option><option value="1" selected>Normal</option><option value="3">Rápido</option></select><b id="reloj"></b>');
+player.append($('t'));$('t').hidden=false;
+let minuto=0;
+function parar(){cancelAnimationFrame(anim);anim=null;$('play').textContent='Ver'}
+function irA(m){minuto=m;$('t').value=m;$('reloj').textContent=Math.floor(m/60)+' h '+String(Math.floor(m%60)).padStart(2,'0')+' min';dibujar(m)}
+function animar(){parar();$('play').textContent='Pausa';let antes=performance.now(),pintado=0;const dur=+$('t').max;
+ const paso=ahora=>{minuto=Math.min(dur,minuto+(ahora-antes)/1000*dur/20*+$('vel').value);antes=ahora;if(ahora-pintado>60||minuto>=dur){pintado=ahora;irA(minuto)}if(minuto<dur)anim=requestAnimationFrame(paso);else parar()};anim=requestAnimationFrame(paso)}
+$('play').onclick=()=>{if(anim)return parar();if(minuto>=+$('t').max)minuto=0;animar()};
+$('t').oninput=e=>{parar();G&&irA(+e.target.value)};
+const modo=on=>{modoCorta=on;barraLinea.hidden=!on;$('cor').textContent=on?'Dibujando: toca el mapa':'Trazar línea'};
+$('cor').onclick=()=>{if(modoCorta)return modo(false);actual={pts:[],w:+$('ancho').value};lineas.push(actual);parar();modo(true)};
+$('punto').onclick=()=>{actual.pts.pop();verLineas()};
+$('listo').onclick=()=>{modo(false);if(actual.pts.length<2)lineas.pop();verLineas();if(G)$('res').textContent='Línea lista. Vuelve a simular para ver si contiene el fuego.'};
+$('borrar').onclick=()=>{lineas=[];modo(false);verLineas();$('res').textContent='Líneas borradas. Vuelve a simular.'};
+// Pestañas para el celular
+const panel=document.querySelector('aside'),grupos={Mapa:[],Punto:[],Fuego:[],Lugares:[],'Vigía':[]};let g='Mapa';
+[...panel.children].forEach(el=>{if(el.tagName==='H2'){const t=el.textContent;g=t.startsWith('Ojo')?'Vigía':t.startsWith('Análisis')?'Punto':t.startsWith('Simulador')?'Fuego':'Lugares'}grupos[g].push(el)});
+const nav=document.createElement('nav');panel.prepend(nav);
+function pestana(n){for(const k in grupos){$('s'+k).hidden=k!==n;$('p'+k).setAttribute('aria-selected',k===n)}panel.scrollTop=0}
+for(const k in grupos){const s=document.createElement('section');s.id='s'+k;s.append(...grupos[k]);panel.append(s);const b=document.createElement('button');b.id='p'+k;b.textContent=k;b.onclick=()=>pestana(k);nav.append(b)}
+pestana('Mapa');
+map.on('click',()=>{if(!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
+// Detector de posible humo: cambio persistente, grisáceo y agrupado (160x90)
+function crearDetector(){let fondo=null;const cont=new Uint8Array(144);
+ return px=>{const gris=new Float32Array(14400),cand=new Uint8Array(144);let cambio=0;
+  for(let i=0;i<14400;i++){const r=px[i*4],g=px[i*4+1],b=px[i*4+2],v=(r+g+b)/3;gris[i]=v;if(!fondo)continue;const d=Math.abs(v-fondo[i]);if(d>18){cambio++;if(Math.max(r,g,b)-Math.min(r,g,b)<40&&v>70&&v<240)cand[((i/160|0)/10|0)*16+(i%160/10|0)]++}}
+  if(!fondo||cambio>14400*.4){fondo=gris;cont.fill(0);return{zonas:[],movida:!!cambio}}
+  for(let i=0;i<14400;i++)fondo[i]+=(gris[i]-fondo[i])*.02;
+  for(let k=0;k<144;k++)cont[k]=cand[k]>30?Math.min(20,cont[k]+1):Math.max(0,cont[k]-2);
+  const vis=new Set(),zonas=[];
+  for(let k=0;k<144;k++){if(cont[k]<8||vis.has(k))continue;const g=[k];vis.add(k);for(let n=0;n<g.length;n++){const c=g[n];for(const v of[c-16,c+16,c%16?c-1:-1,c%16<15?c+1:-1])if(v>=0&&v<144&&cont[v]>=8&&!vis.has(v)){vis.add(v);g.push(v)}}if(g.length>=3)zonas.push(...g)}
+  return{zonas,movida:false}}}
+const vid=$('video'),vis=$('visor'),vx=vis.getContext('2d',{willReadFrequently:true});let flujo=null,reloj=null,audio=null,candado=null,ultima=0;
+function detener(){clearInterval(reloj);reloj=null;flujo?.getTracks().forEach(t=>t.stop());flujo=null;vid.pause();candado?.release().catch(()=>{});$('estado').textContent='Vigía apagado.'}
+function alarma(){if(Date.now()-ultima<15000)return;ultima=Date.now();navigator.vibrate?.([400,200,400]);const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+1)}
+async function vigilar(){const det=crearDetector();clearInterval(reloj);vis.hidden=false;
+ try{await vid.play();candado=await navigator.wakeLock?.request('screen').catch(()=>null)}catch(e){}
+ $('estado').textContent='Observando. Deja el teléfono firme.';
+ reloj=setInterval(()=>{if(vid.readyState<2||vid.paused)return;vx.drawImage(vid,0,0,160,90);const r=det(vx.getImageData(0,0,160,90).data);
+  vx.strokeStyle='#ff3b30';r.zonas.forEach(k=>vx.strokeRect(k%16*10,(k/16|0)*10,10,10));
+  $('estado').textContent=r.movida?'La imagen cambió mucho. Reajustando…':r.zonas.length?'⚠ Posible humo. Verifica a simple vista. Si es real, llama al 132 (Bomberos) o 130 (CONAF).':'Observando. Sin señales.';
+  $('estado').className=r.zonas.length?'al':'';if(r.zonas.length)alarma()},1000)}
+const preparar=()=>{detener();audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()};
+$('camara').onclick=async()=>{preparar();try{flujo=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});vid.srcObject=flujo;vigilar()}catch(e){$('estado').textContent='No pude usar la cámara. Revisa el permiso y que el enlace empiece con https.'}};
+$('archivo').onchange=e=>{const f=e.target.files[0];if(!f)return;preparar();vid.srcObject=null;vid.src=URL.createObjectURL(f);vigilar()};
+$('apagar').onclick=detener;
+$('grande').onclick=()=>{const g=document.body.classList.toggle('solomapa');$('grande').textContent=g?'Ver panel':'Mapa completo';setTimeout(()=>map.resize(),50)};
+map.getContainer().append($('grande'));
+window.addEventListener('orientationchange',()=>setTimeout(()=>map.resize(),300));
+map.getContainer().append($('sos'));
+$('sos').onclick=()=>{$('coord').textContent=P?'Punto marcado en el mapa (no es necesariamente donde estás): '+P.lat.toFixed(5)+', '+P.lng.toFixed(5):'Al llamar, indica comuna, sector y una referencia.';$('dsos').showModal()};
+$('csos').onclick=()=>$('dsos').close();
+</script></body></html>
