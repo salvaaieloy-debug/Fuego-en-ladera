@@ -131,6 +131,7 @@ const json=async u=>{const x=await fetch(u);if(!x.ok)throw Error(x.status);retur
 
 map.on('click',async e=>{
  if(modoLugar){modoLugar=false;$('lug').textContent='Agregar lugar en el mapa';nuevoLugar(e.lngLat.lng,e.lngLat.lat);return}
+ if(colocar){colocar(e.lngLat);return}
  if(medir){punto(e.lngLat);return}
  if(modoCorta){actual.pts.push([e.lngLat.lng,e.lngLat.lat]);verLineas();return}
  const {lng,lat}=e.lngLat,n=++turno,d=90,dy=d/111320,dx=dy/Math.cos(lat*Math.PI/180);
@@ -225,7 +226,7 @@ function propagar(t,f,h0,dur){const T=new Float32Array(N*N).fill(Infinity),L=new
  const seg=[];lineas.forEach(l=>{const q=l.pts.map(([o,a])=>[(o-t.O)/t.dx,(t.Nn-a)/t.dy]);for(let k=1;k<q.length;k++)seg.push([q[k-1],q[k],l.w])});let saltos=0,detenido=0;
  const ini=(N*N-1)/2,ext=$('esc').value==='ext',vivo=+$('vivo').value,w=P.w;T[ini]=0;push(0,ini);
  while(h.length){const[t0,c]=pop();if(t0>T[c]||t0>dur||!f[c])continue;const i=c%N,j=c/N|0;if(!i||!j||i==N-1||j==N-1)continue;
-  const hr=Math.min(w.time.length-1,h0+(t0/60|0)),Tm=ext?35:w.temperature_2m[hr],H=ext?15:w.relative_humidity_2m[hr],Vv=ext?45:w.wind_speed_10m[hr],D=w.wind_direction_10m[hr];
+  const man=$('esc').value==='man',hr=Math.min(w.time.length-1,h0+(t0/60|0)),Tm=man?+$('mT').value:ext?35:w.temperature_2m[hr],H=man?Math.min(100,Math.max(0,+$('mH').value)):ext?15:w.relative_humidity_2m[hr],Vv=man?Math.max(0,+$('mV').value):ext?45:w.wind_speed_10m[hr],D=man?+$('mD').value:w.wind_direction_10m[hr];
   const gx=(t.z[c+1]-t.z[c-1])/(2*CEL),gy=(t.z[c-N]-t.z[c+N])/(2*CEL),m=Math.max(.02,hum(Tm,H)-(gy<-.15?.01:0));
   const k=cache[f[c]+'_'+m.toFixed(3)]??=roth(f[c],m,vivo),q=fuego(k,f[c],Vv,(D+180)*Math.PI/180,gx,gy);L[c]=q.L;V[c]=q.R;
   if(q.R<=0)continue;
@@ -266,20 +267,7 @@ $('real').onclick=async()=>{if(!P||!$('fecha').value)return alert('Toca el punto
  const p=P,f=$('fecha').value,f2=new Date(Date.parse(f)+2*864e5).toISOString().slice(0,10);
  try{const w=(await json(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lng}&start_date=${f}&end_date=${f2}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation&timezone=America%2FSantiago`)).hourly;
   if(w.temperature_2m[13]==null)throw 0;p.w=w;climaFecha=f;$('h').max=w.time.length-24;$('h').value=13;$('esc').value='pro';pintar()}catch(e){alert('No hay clima disponible para esa fecha.')}};
-// Foto del mapa para dibujar
-const lz=$('lienzo'),cx=lz.getContext('2d');let pasos=[],dib=false;
-const xy=e=>{const r=lz.getBoundingClientRect();return[(e.clientX-r.left)*lz.width/r.width,(e.clientY-r.top)*lz.height/r.height]};
-const marca=()=>{pasos.push(cx.getImageData(0,0,lz.width,lz.height));if(pasos.length>15)pasos.shift()};
-function texto(t,x,y){const s=lz.width/28;cx.font=`bold ${s}px system-ui`;cx.fillStyle='#000c';cx.fillRect(x-6,y-s,cx.measureText(t).width+12,s*1.35);cx.fillStyle=$('color').value;cx.fillText(t,x,y)}
-$('foto').onclick=()=>{const c=map.getCanvas(),k=c.width/c.clientWidth;lz.width=c.width;lz.height=c.height;cx.drawImage(c,0,0);
- lugares.filter(l=>l.on).forEach(l=>{const p=map.project([l.x,l.y]);texto('● '+l.n,p.x*k,p.y*k)});pasos=[];$('editor').hidden=false};
-lz.onpointerdown=e=>{const[x,y]=xy(e);marca();let t=$('sello').value;
- if(t){if(t==='*')t=prompt('Texto de la guía')||'';if(t)texto(t,x,y);return}
- dib=true;lz.setPointerCapture(e.pointerId);cx.strokeStyle=$('color').value;cx.lineWidth=lz.width/130;cx.lineCap=cx.lineJoin='round';cx.beginPath();cx.moveTo(x,y)};
-lz.onpointermove=e=>{if(dib){cx.lineTo(...xy(e));cx.stroke()}};lz.onpointerup=lz.onpointercancel=()=>dib=false;
-$('deshacer').onclick=()=>pasos.length&&cx.putImageData(pasos.pop(),0,0);
-$('cerrar').onclick=()=>$('editor').hidden=true;
-$('bajar').onclick=()=>{const a=document.createElement('a');a.download='entrenamiento.png';a.href=lz.toDataURL();a.click()};
+const lz=$('lienzo'),cx=lz.getContext('2d');
 // Líneas continuas sin combustible
 let lineas=[],actual=null;
 function verLineas(){const data={type:'FeatureCollection',features:lineas.filter(l=>l.pts.length).map(l=>({type:'Feature',properties:{w:l.w},geometry:l.pts.length>1?{type:'LineString',coordinates:l.pts}:{type:'Point',coordinates:l.pts[0]}}))};
@@ -310,11 +298,12 @@ const nav=document.createElement('nav');panel.prepend(nav);
 function pestana(n){for(const k in grupos){$('s'+k).hidden=k!==n;$('p'+k).setAttribute('aria-selected',k===n)}panel.scrollTop=0}
 for(const k in grupos){const s=document.createElement('section');s.id='s'+k;s.append(...grupos[k]);panel.append(s);const b=document.createElement('button');b.id='p'+k;b.textContent=k;b.onclick=()=>pestana(k);nav.append(b)}
 pestana('Mapa');
-map.on('click',()=>{if(!medir&&!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
+map.on('click',()=>{if(!colocar&&!medir&&!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
 // Detector de posible humo: cambio persistente, grisáceo y agrupado (160x90)
+let umbralHumo=18;
 function crearDetector(){let fondo=null;const cont=new Uint8Array(144);
  return px=>{const gris=new Float32Array(14400),cand=new Uint8Array(144);let cambio=0;
-  for(let i=0;i<14400;i++){const r=px[i*4],g=px[i*4+1],b=px[i*4+2],v=(r+g+b)/3;gris[i]=v;if(!fondo)continue;const d=Math.abs(v-fondo[i]);if(d>18){cambio++;if(Math.max(r,g,b)-Math.min(r,g,b)<40&&v>70&&v<240)cand[((i/160|0)/10|0)*16+(i%160/10|0)]++}}
+  for(let i=0;i<14400;i++){const r=px[i*4],g=px[i*4+1],b=px[i*4+2],v=(r+g+b)/3;gris[i]=v;if(!fondo)continue;const d=Math.abs(v-fondo[i]);if(d>umbralHumo){cambio++;if(Math.max(r,g,b)-Math.min(r,g,b)<40&&v>70&&v<240)cand[((i/160|0)/10|0)*16+(i%160/10|0)]++}}
   if(!fondo||cambio>14400*.4){fondo=gris;cont.fill(0);return{zonas:[],movida:!!cambio}}
   for(let i=0;i<14400;i++)fondo[i]+=(gris[i]-fondo[i])*.02;
   for(let k=0;k<144;k++)cont[k]=cand[k]>30?Math.min(20,cont[k]+1):Math.max(0,cont[k]-2);
@@ -328,8 +317,8 @@ async function vigilar(){const det=crearDetector();clearInterval(reloj);vis.hidd
  try{await vid.play();candado=await navigator.wakeLock?.request('screen').catch(()=>null)}catch(e){}
  $('estado').textContent='Observando. Deja el teléfono firme.';
  reloj=setInterval(()=>{if(vid.readyState<2||vid.paused)return;vx.drawImage(vid,0,0,160,90);const r=det(vx.getImageData(0,0,160,90).data);
-  vx.strokeStyle='#ff3b30';r.zonas.forEach(k=>vx.strokeRect(k%16*10,(k/16|0)*10,10,10));
-  $('estado').textContent=r.movida?'La imagen cambió mucho. Reajustando…':r.zonas.length?'⚠ Posible humo. Verifica a simple vista. Si es real, llama al 132 (Bomberos) o 130 (CONAF).':'Observando. Sin señales.';
+  vx.strokeStyle='#ff3b30';if(r.zonas.length){const X=r.zonas.map(k=>k%16*10),Y=r.zonas.map(k=>(k/16|0)*10),x=Math.min(...X),y=Math.min(...Y);vx.strokeRect(x,y,Math.max(...X)+10-x,Math.max(...Y)+10-y);vx.fillStyle='#ff3b30';vx.fillText('¿humo?',x+2,Math.max(10,y-2))}
+  $('estado').textContent=r.movida?'La imagen cambió mucho. Reajustando…':r.zonas.length?'⚠ Posible humo. Verifica a simple vista. Si es real, llama al 132 (Bomberos) o 130 (CONAF).':'Observando. Sin señales.';$('estado').textContent='🔴 Cámara o video activo. '+$('estado').textContent;
   $('estado').className=r.zonas.length?'al':'';if(r.zonas.length)alarma()},1000)}
 const preparar=()=>{detener();audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()};
 $('camara').onclick=async()=>{preparar();try{flujo=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});vid.srcObject=flujo;vigilar()}catch(e){$('estado').textContent='No pude usar la cámara. Revisa el permiso y que el enlace empiece con https.'}};
@@ -406,7 +395,7 @@ async function punto(ll){ruta.push([ll.lng,ll.lat]);if(ruta.length<2)return;verR
  try{const z=(await json(`https://api.open-meteo.com/v1/elevation?latitude=${pts.map(p=>p[1].toFixed(5))}&longitude=${pts.map(p=>p[0].toFixed(5))}`)).elevation;grafico(perfil,[['Altitud m',z,'#a855f7']],'Perfil de elevación, inicio → fin')}catch(e){res.textContent+=' Sin perfil: falta conexión.'}}
 // Comparar escenarios
 titulo($('sFuego'),'📊 Evolución y comparación');const gs=el('canvas',{style:'width:100%'},$('sFuego')),tabla=el('p',{},$('sFuego'));let A=null,B=null,ultimo=null;
-const resumen=()=>{const d=+$('t').max,serie=Array.from({length:25},(_,k)=>G.r.T.filter(t=>t<=d*k/24).length*CEL*CEL/1e4);return{serie,txt:`${$('comb').selectedOptions[0].text}, ${$('esc').value==='ext'?'clima extremo':'clima del punto'}, ${d/60} h: ${Math.round(serie[24])} ha`}};
+const resumen=()=>{const d=+$('t').max,serie=Array.from({length:25},(_,k)=>G.r.T.filter(t=>t<=d*k/24).length*CEL*CEL/1e4);return{serie,txt:`${$('comb').selectedOptions[0].text}, ${$('esc').selectedOptions[0].text}, ${d/60} h: ${Math.round(serie[24])} ha`}};
 const dibujarBase=dibujar;dibujar=m=>{dibujarBase(m);if(G!==ultimo){ultimo=G;B=resumen();grafico(gs,[['ha',B.serie,'#ea580c']],'Superficie simulada en el tiempo');tabla.textContent='Actual: '+B.txt+(A?' | Escenario A: '+A.txt:'')}};
 el('button',{textContent:'Guardar como escenario A',onclick:()=>{if(!B)return alert('Primero simula.');A=B;tabla.textContent='Escenario A guardado: '+A.txt+'. Cambia condiciones y simula otra vez.'}},$('sFuego'));
 // OCELA y respaldo
@@ -445,4 +434,71 @@ el('button',{textContent:'🧑‍🚒 Modo brigadista (botones grandes)',onclick
 try{if(localStorage.getItem('brigada'))document.body.classList.add('brigada')}catch(e){}
 el('style',{textContent:`nav{grid-template-columns:repeat(6,1fr)!important}nav button{font-size:10px!important;padding:2px!important}
 body.brigada aside{font-size:18px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}body.brigada button,body.brigada select{min-height:62px;font-size:18px!important;font-weight:700;border-width:2px!important;border-color:var(--tx)!important}body.brigada nav button{font-size:11px!important}`},document.head);
+// EDITOR: objetos vectoriales sobre la foto, con zoom y arrastre
+const SELLOS=['🔥 Fuego','✨ Pavesas','🔥 Foco secundario','⭐ Punto de origen','CABEZA','COLA','FLANCO IZQUIERDO','FLANCO DERECHO','DEDO','ISLA','PERÍMETRO','⚓ Anclaje','🏃 Vía de escape','✚ Zona de seguridad','👁 Observador','🚒 Vehículo','📍 Punto de encuentro','➜ Ruta de evacuación'];
+const opt=a=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+$('barra').innerHTML=`<select id="sello">${opt([['mover','✋ Mover'],['lapiz','✏️ Lápiz'],['linea','📏 Línea'],['flecha','➡️ Flecha'],['circulo','⭕ Círculo'],['rect','▭ Rectángulo'],['texto','🔤 Texto'],['partes','🔥 Diagrama de incendio'],...SELLOS.map(s=>[s,s])])}</select><select id="color">${opt([['#ff3b30','Rojo'],['#ff9500','Naranjo'],['#ffd60a','Amarillo'],['#32d74b','Verde'],['#40c8ff','Azul'],['#ffffff','Blanco'],['#000000','Negro']])}</select><select id="grosor">${opt([[1,'Fino'],[2,'Medio'],[4,'Grueso']])}</select>`+['deshacer:↩️','rehacer:↪️','quitar:🗑️ Quitar','zmas:🔍+','zmenos:🔍−','ajustar:Ajustar','bajar:💾 Imagen','pdf:📄 PDF','cerrar:✖ Cerrar'].map(b=>{const[i,t]=b.split(':');return`<button id="${i}">${t}</button>`}).join('');
+$('grosor').value=2;
+let fondo=null,objs=[],rehechos=[],sel=null,z=1,ox=0,oy=0,dedos=new Map(),previo=null;
+function forma(c,o){const u=fondo.width/300*o.w,[a,b=a]=[o.p[0],o.p.at(-1)];c.strokeStyle=c.fillStyle=o.c;c.lineWidth=u;c.lineCap=c.lineJoin='round';c.beginPath();
+ const txt=(t,x,y)=>{const s=fondo.width/34*(.6+o.w/5);c.font=`bold ${s}px system-ui`;const m=c.measureText(t).width;c.fillStyle='#000b';c.fillRect(x-m/2-5,y-s*.8,m+10,s*1.25);c.fillStyle=o.c;c.textAlign='center';c.fillText(t,x,y+s*.15)};
+ if(o.t==='lapiz'||o.t==='linea'||o.t==='flecha'){(o.t==='lapiz'?o.p:[a,b]).forEach((p,i)=>c[i?'lineTo':'moveTo'](...p));c.stroke();if(o.t==='flecha'){const g=Math.atan2(b[1]-a[1],b[0]-a[0]),l=u*5;c.beginPath();c.moveTo(...b);for(const d of[.5,-.5])c.lineTo(b[0]-l*Math.cos(g+d),b[1]-l*Math.sin(g+d));c.fill()}}
+ else if(o.t==='circulo'){c.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);c.stroke()}
+ else if(o.t==='rect')c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+ else if(o.t==='partes'){const[x,y]=a,R=fondo.width/5;c.ellipse(x,y,R*.55,R,0,0,7);c.fillStyle='#ff3b3044';c.fill();c.stroke();[['CABEZA',0,-1.15],['COLA',0,1.15],['FLANCO IZQ.',-.85,0],['FLANCO DER.',.85,0],['⭐ Origen',0,.65],['DEDO',.6,-.72],['ISLA',0,-.2],['✨ Foco secundario',.3,-1.45],['➜ Avance',0,-.6]].forEach(([t,i,j])=>txt(t,x+i*R,y+j*R))}
+ else txt(o.tx,...a)}
+function pintaEd(){const r=lz.getBoundingClientRect();if(lz.width!==Math.round(r.width*2)){lz.width=r.width*2;lz.height=r.height*2}cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,lz.width,lz.height);cx.setTransform(z,0,0,z,ox,oy);cx.drawImage(fondo,0,0);objs.forEach(o=>forma(cx,o));
+ if(sel){cx.strokeStyle='#fff';cx.lineWidth=2/z;cx.setLineDash([8/z,6/z]);const[x,y,X,Y]=marco(sel);cx.strokeRect(x,y,X-x,Y-y);cx.setLineDash([])}}
+function marco(o){const m=fondo.width/(o.t==='partes'?3.5:14),x=o.p.map(p=>p[0]),y=o.p.map(p=>p[1]),g=['lapiz','linea','flecha','circulo','rect'].includes(o.t)?fondo.width/60:m;return[Math.min(...x)-g,Math.min(...y)-g,Math.max(...x)+g,Math.max(...y)+g]}
+const pos=e=>{const r=lz.getBoundingClientRect();return[(e.clientX-r.left)*lz.width/r.width,(e.clientY-r.top)*lz.height/r.height]},mundo=([x,y])=>[(x-ox)/z,(y-oy)/z];
+function zoom(k,[x,y]=[lz.width/2,lz.height/2]){const n=Math.min(8,Math.max(.2,z*k));ox=x-(x-ox)*n/z;oy=y-(y-oy)*n/z;z=n;pintaEd()}
+const ajustar=()=>{pintaEd();z=Math.min(lz.width/fondo.width,lz.height/fondo.height);ox=(lz.width-fondo.width*z)/2;oy=(lz.height-fondo.height*z)/2;pintaEd()};
+let nuevo=null,arr=null;
+lz.onpointerdown=e=>{lz.setPointerCapture(e.pointerId);const p=pos(e);dedos.set(e.pointerId,p);if(dedos.size>1){if(nuevo){objs.pop();nuevo=null}arr=null;previo=null;return}
+ const q=mundo(p),t=$('sello').value,base={c:$('color').value,w:+$('grosor').value,p:[q]};
+ if(t==='mover'){sel=[...objs].reverse().find(o=>{const[x,y,X,Y]=marco(o);return q[0]>=x&&q[0]<=X&&q[1]>=y&&q[1]<=Y})||null;arr=p}
+ else if(['lapiz','linea','flecha','circulo','rect'].includes(t)){objs.push(nuevo={...base,t});rehechos=[]}
+ else{const tx=t==='texto'?prompt('Texto'):t;if(tx){sel={...base,t:t==='partes'?t:'sello',tx};objs.push(sel);rehechos=[];$('sello').value='mover';sel=null}}pintaEd()};
+lz.onpointermove=e=>{if(!dedos.has(e.pointerId))return;const p=pos(e);dedos.set(e.pointerId,p);
+ if(dedos.size>1){const[a,b]=[...dedos.values()],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(previo){ox+=m[0]-previo.m[0];oy+=m[1]-previo.m[1];zoom(d/previo.d,m)}previo={m,d};return}
+ if(nuevo){nuevo.t==='lapiz'?nuevo.p.push(mundo(p)):nuevo.p[1]=mundo(p)}else if(arr){const dx=p[0]-arr[0],dy=p[1]-arr[1];if(sel)sel.p=sel.p.map(([x,y])=>[x+dx/z,y+dy/z]);else{ox+=dx;oy+=dy}arr=p}else return;pintaEd()};
+lz.onpointerup=lz.onpointercancel=e=>{dedos.delete(e.pointerId);previo=null;nuevo=null;arr=null};
+lz.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87,pos(e))};
+const final=()=>{const c=document.createElement('canvas');c.width=fondo.width;c.height=fondo.height;const x=c.getContext('2d');x.drawImage(fondo,0,0);objs.forEach(o=>forma(x,o));return c.toDataURL()};
+$('foto').onclick=()=>{const c=map.getCanvas(),k=c.width/c.clientWidth;fondo=document.createElement('canvas');fondo.width=c.width;fondo.height=c.height;const x=fondo.getContext('2d');x.drawImage(c,0,0);x.font=`bold ${14*k}px system-ui`;x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=3*k;
+ [...lugares.filter(l=>l.on).map(l=>['● '+l.n,l.x,l.y]),...brig.map(b=>[b.s,b.x,b.y])].forEach(([t,a,b])=>{const p=map.project([a,b]);x.strokeText(t,p.x*k,p.y*k);x.fillText(t,p.x*k,p.y*k)});
+ objs=[];rehechos=[];sel=null;$('editor').hidden=false;ajustar()};
+$('deshacer').onclick=()=>{if(objs.length)rehechos.push(objs.pop());sel=null;pintaEd()};$('rehacer').onclick=()=>{if(rehechos.length)objs.push(rehechos.pop());pintaEd()};
+$('quitar').onclick=()=>{if(!sel)return alert('Usa ✋ Mover y toca el elemento que quieres quitar.');objs=objs.filter(o=>o!==sel);sel=null;pintaEd()};
+$('zmas').onclick=()=>zoom(1.3);$('zmenos').onclick=()=>zoom(.77);$('ajustar').onclick=ajustar;$('cerrar').onclick=()=>$('editor').hidden=true;
+$('bajar').onclick=()=>{el('a',{download:'ejercicio.png',href:final()},document.body).click();anotar('Ejercicio dibujado guardado como imagen')};
+// PDF
+const imp=el('div',{id:'imp'},document.body);
+function informe(src){imp.textContent='';el('h1',{textContent:'Fuego en ladera: informe de ejercicio'},imp);el('p',{textContent:new Date().toLocaleString('es-CL')},imp);const im=el('img',{},imp);
+ for(const i of['info','res'])el('div',{innerHTML:$(i).innerHTML},imp);el('p',{textContent:'Material educativo. La simulación no está validada como predicción y no reemplaza al jefe de incidente.'},imp);im.onload=()=>window.print();im.src=src}
+$('pdf').onclick=()=>informe(final());
+el('button',{textContent:'📄 Informe PDF del análisis',onclick:()=>informe(map.getCanvas().toDataURL())},$('sPunto'));
+// Símbolos de brigada sobre el mapa
+let brig=[],marcas=[],colocar=null;try{brig=JSON.parse(localStorage.getItem('brig'))||[]}catch(e){}
+function verBrig(){marcas.forEach(m=>m.remove());marcas=brig.map(b=>{const d=document.createElement('div');d.className='brig';d.textContent=b.s;const m=new maplibregl.Marker({element:d,draggable:true}).setLngLat([b.x,b.y]).addTo(map);
+ d.onclick=e=>{e.stopPropagation();if(confirm('¿Quitar '+b.s+'?')){brig=brig.filter(v=>v!==b);verBrig()}};m.on('dragend',()=>{({lng:b.x,lat:b.y}=m.getLngLat());verBrig()});return m});try{localStorage.setItem('brig',JSON.stringify(brig))}catch(e){}}
+titulo($('sLugares'),'🧑‍🚒 Herramientas de brigada en el mapa');const bs=el('select',{ariaLabel:'Símbolo'},$('sLugares'));SELLOS.forEach(s=>el('option',{textContent:s},bs));
+el('button',{textContent:'Colocar en el mapa',onclick:()=>{colocar=ll=>{brig.push({s:bs.value,x:ll.lng,y:ll.lat});colocar=null;verBrig()};alert('Toca el mapa para colocar: '+bs.value)}},$('sLugares'));verBrig();
+// Quebradas y divisorias (posición topográfica en 250 m)
+el('button',{textContent:'Mostrar quebradas y divisorias',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat),c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);
+ for(let j=5;j<N-5;j++)for(let i=5;i<N-5;i++){let s=0;for(let b=-5;b<=5;b++)for(let a=-5;a<=5;a++)s+=t.z[(j+b)*N+i+a];const d=t.z[j*N+i]-s/121;if(Math.abs(d)>8)im.data.set(d<0?[37,99,235,170]:[180,83,9,170],(j*N+i)*4)}
+ x.putImageData(im,0,0);const[o,s,e,n]=t.box,q={url:c.toDataURL(),coordinates:[[o,n],[e,n],[e,s],[o,s]]};if(map.getSource('tpi'))map.getSource('tpi').updateImage(q);else{map.addSource('tpi',{type:'image',...q});map.addLayer({id:'tpi',type:'raster',source:'tpi'})}map.setLayoutProperty('tpi','visibility','visible')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
+el('button',{textContent:'Ocultar quebradas',onclick:()=>map.getLayer('tpi')&&map.setLayoutProperty('tpi','visibility','none')},$('sPunto'));
+el('p',{textContent:'Azul: posibles quebradas o vaguadas. Café: posibles divisorias. Estimación del relieve; verifica en terreno.'},$('sPunto'));
+// Clima manual
+el('option',{value:'man',textContent:'Manual (valores de abajo)'},$('esc'));
+[['mT','Temperatura °C',30],['mH','Humedad %',25],['mV','Viento km/h (a 10 m)',25],['mD','Viento desde (grados: 0 N, 90 E)',180]].forEach(([id,t,v])=>el('input',{id,type:'number',value:v},el('label',{textContent:t},$('sFuego'))));
+// Humo y seguridad
+const sn=el('input',{type:'range',min:8,max:30,value:20,oninput:e=>umbralHumo=38-e.target.value},el('label',{textContent:'Sensibilidad del detector'},$('sVigía')));
+const doc=(p,t,l)=>{const d=el('details',{},p);el('summary',{textContent:t},d);l.forEach(v=>el('p',{textContent:v},d))};
+doc($('sPunto'),'🛡️ Panel de seguridad',['Clima y relieve son modelos, no mediciones en terreno. Verifica siempre.','Condiciones desfavorables: más de 30 °C, menos de 30 % de humedad, más de 30 km/h de viento.','Emergencias: Bomberos 132, CONAF 130.']);
+doc($('sFuego'),'📚 Modelo, fuentes y límites',['Propagación superficial: Rothermel (1972). Combustibles 1, 3, 4, 5, 8 y 10: Anderson (1982). Humedad fina: ecuaciones de Simard (1968). Forma elíptica: Anderson (1983).','Unidades: m/min, m de llama, ha. Malla de 50 m en 6×6 km.','Sin pavesas, fuego de copas ni combate. No calibrado para combustibles chilenos. Los símbolos de pavesas son solo dibujos.']);
+el('style',{textContent:`.brig{background:#000c;color:#fff;border:2px solid #fb923c;border-radius:99px;padding:4px 9px;font:bold 12px system-ui;cursor:pointer}
+#barra{grid-template-columns:repeat(4,1fr)!important}#barra>*{min-height:42px!important;font-size:13px!important;padding:2px!important}#lienzo{width:100%!important;max-width:none!important;max-height:none!important;flex:1;margin:0!important;background:#111}
+#imp{display:none}@media print{body>*:not(#imp){display:none!important}body{display:block!important;background:#fff!important;color:#000!important;height:auto!important;overflow:visible!important}#imp{display:block;color:#000}#imp img{max-width:100%}}`},document.head);
 </script></body></html>
