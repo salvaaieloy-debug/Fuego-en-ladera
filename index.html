@@ -501,4 +501,60 @@ doc($('sFuego'),'📚 Modelo, fuentes y límites',['Propagación superficial: Ro
 el('style',{textContent:`.brig{background:#000c;color:#fff;border:2px solid #fb923c;border-radius:99px;padding:4px 9px;font:bold 12px system-ui;cursor:pointer}
 #barra{grid-template-columns:repeat(4,1fr)!important}#barra>*{min-height:42px!important;font-size:13px!important;padding:2px!important}#lienzo{width:100%!important;max-width:none!important;max-height:none!important;flex:1;margin:0!important;background:#111}
 #imp{display:none}@media print{body>*:not(#imp){display:none!important}body{display:block!important;background:#fff!important;color:#000!important;height:auto!important;overflow:visible!important}#imp{display:block;color:#000}#imp img{max-width:100%}}`},document.head);
+// Formas en coordenadas propias: la cabeza apunta hacia arriba (v negativo)
+const elip=(a,b)=>Array.from({length:24},(_,i)=>[a*Math.cos(i*Math.PI/12),b*Math.sin(i*Math.PI/12)]);
+const F=[
+['Sin viento, terreno plano','VIENTO CALMO',elip(.9,.9),'Avanza parecido en todas direcciones. Cualquier viento cambia cuál es la cabeza.'],
+['Con viento (elíptico)','VIENTO',elip(.55,1),'La cabeza avanza más rápido. Anclar en la cola y avanzar por los flancos junto a lo quemado.'],
+['Viento fuerte (alargado)','VIENTO',elip(.28,1.2),'Carrera rápida y estrecha. No ponerse delante de la cabeza.'],
+['En ladera (abanico)','SUBIDA',[[0,1],[-.25,.6],[-.75,-.5],[-.45,-1],[0,-.85],[.45,-1],[.75,-.5],[.25,.6]],'Sube abriéndose. No ubicarse sobre el fuego con combustible sin quemar en medio; vigilar material que rueda.'],
+['En quebrada (chimenea)','SUBIDA',[[0,1],[-.3,.5],[-.18,-.2],[-.22,-1.1],[0,-1.4],[.22,-1.1],[.18,-.2],[.3,.5]],'Puede haber una carrera violenta hacia arriba. No trabajar dentro ni en la cabecera de la quebrada.'],
+['Irregular con dedos e isla','VIENTO',[[0,1],[-.6,.6],[-.4,.2],[-1,-.3],[-.35,-.3],[-.4,-1],[0,-.6],[.35,-1.2],[.45,-.4],[1,-.5],[.45,.2],[.6,.7]],'Los dedos pueden encerrar. Las islas sin quemar pueden reactivarse.'],
+['Cambio de viento','VIENTO NUEVO ➜',[[0,1],[-.3,.3],[-.3,-.9],[0,-1.1],[.5,-.8],[1.3,-.5],[1.2,0],[.45,.2],[.35,.8]],'El flanco se convierte en una cabeza ancha. Replegarse a zona segura antes del cambio.'],
+['Con focos secundarios','VIENTO',elip(.5,.8),'Las pavesas encienden focos delante. Pueden quedar brigadistas entre dos fuegos.']];
+const gira=(u,v,a)=>[u*Math.cos(a)-v*Math.sin(a),u*Math.sin(a)+v*Math.cos(a)];
+const aMapa=(o,u,v)=>{const[x,y]=gira(u*o.s,v*o.s,o.ang);return[o.p[0][0]+x,o.p[0][1]+y]};
+const aForma=(o,q)=>gira((q[0]-o.p[0][0])/o.s,(q[1]-o.p[0][1])/o.s,-o.ang);
+const formaBase=forma;forma=(c,o)=>{if(o.t!=='fuego')return formaBase(c,o);const[nom,dir,pts]=F[o.k],w=fondo.width/300*o.w;
+ c.beginPath();pts.forEach((p,i)=>c[i?'lineTo':'moveTo'](...aMapa(o,...p)));c.closePath();c.fillStyle=o.c+'55';c.fill();c.strokeStyle=o.c;c.lineWidth=w;c.stroke();
+ if(o.k===5){c.beginPath();elip(.15,.2).forEach((p,i)=>c[i?'lineTo':'moveTo'](...aMapa(o,p[0],p[1]+.25)));c.closePath();c.fillStyle='#166534';c.fill()}
+ const t=(tx,u,v)=>formaBase(c,{t:'sello',tx,c:'#ffffff',w:o.w,p:[aMapa(o,u,v)]});
+ if(o.k===7)[[-.3,-1.35],[.35,-1.6]].forEach(p=>t('🔥',...p));
+ formaBase(c,{t:'flecha',c:'#40c8ff',w:o.w,p:[aMapa(o,-1.35,.6),aMapa(o,-1.35,-.6)]});t(dir,-1.35,.8);
+ if(o.rot){t('CABEZA',0,-1.15);t('COLA',0,1.15);t('FLANCO IZQ.',-.65,0);t('FLANCO DER.',.65,0)}};
+const marcoBase=marco;marco=o=>o.t==='fuego'?[o.p[0][0]-o.s,o.p[0][1]-o.s,o.p[0][0]+o.s,o.p[0][1]+o.s]:marcoBase(o);
+F.forEach(([n],k)=>el('option',{value:'f'+k,textContent:'🔥 '+n},$('sello')));
+const centro=()=>mundo([lz.width/2,lz.height/2]);
+const crear=(k,extra)=>{const o={t:'fuego',k,p:[centro()],s:Math.min(lz.width,lz.height)/z/4,ang:0,c:'#ff3b30',w:2,rot:true,...extra};objs.push(o);rehechos=[];sel=o;return o};
+$('sello').addEventListener('change',e=>{const v=e.target.value;if(v[0]!=='f'||isNaN(v.slice(1)))return;crear(+v.slice(1));e.target.value='mover';pintaEd();consigna(F[+v.slice(1)][3])});
+// Girar y escalar lo seleccionado
+function cambiar(giro,esc){if(!sel)return alert('Selecciona algo con ✋ Mover.');if(sel.t==='fuego'){sel.ang+=giro;sel.s*=esc}else{const n=sel.p.length,cx0=sel.p.reduce((a,p)=>a+p[0],0)/n,cy0=sel.p.reduce((a,p)=>a+p[1],0)/n;sel.p=sel.p.map(([x,y])=>{const[a,b]=gira((x-cx0)*esc,(y-cy0)*esc,giro);return[cx0+a,cy0+b]})}pintaEd()}
+[['⟲ Girar',-Math.PI/8,1],['⟳ Girar',Math.PI/8,1],['➕ Agrandar',0,1.2],['➖ Achicar',0,.83]].forEach(([t,g,e])=>el('button',{textContent:t,onclick:()=>cambiar(g,e)},$('barra')));
+// Ejercicio guiado
+const cons=el('div',{id:'consigna',hidden:true},$('editor'));
+function consigna(t){cons.hidden=false;cons.textContent=t}
+let reto=null;
+el('button',{textContent:'🎓 Ejercicio',onclick:()=>{objs=[];rehechos=[];reto=crear(Math.floor(Math.random()*F.length),{ang:Math.floor(Math.random()*8)*Math.PI/4,rot:false});sel=null;pintaEd();
+ consigna(`${F[reto.k][0]}. Coloca: ⚓ Anclaje, 🏃 Vía de escape, ✚ Zona de seguridad y 👁 Observador. Luego toca ✅ Revisar.`)}},$('barra'));
+function evaluar(o,lista){const hay=s=>lista.filter(q=>q.tx===s).map(q=>aForma(o,q.p[0]));
+ const regla=(s,ok,bien,mal)=>{const v=hay(s);return!v.length?'⚠ Falta '+s+'.':v.every(ok)?'✅ '+bien:'⚠ '+mal};
+ return[regla('⚓ Anclaje',([u,v])=>v>.5&&Math.hypot(u,v-1)<.9,'Anclaje cerca de la cola.','El anclaje suele ir cerca de la cola, desde un punto sin combustible.'),
+  regla('✚ Zona de seguridad',([u,v])=>v>0,'Zona de seguridad hacia atrás del avance.','La zona de seguridad no debe quedar en la trayectoria del fuego.'),
+  regla('👁 Observador',([u,v])=>v>-.8&&Math.hypot(u,v)>.6,'Observador fuera de la trayectoria.','Ubica al observador fuera de la trayectoria y con vista al fuego.'),
+  regla('🏃 Vía de escape',([u,v])=>v>-.5,'Vía de escape alejada de la cabeza.','La vía de escape no debe ir hacia la cabeza.')]}
+el('button',{textContent:'✅ Revisar',onclick:()=>{if(!reto||!objs.includes(reto))return alert('Primero toca 🎓 Ejercicio.');const r=evaluar(reto,objs),n=r.filter(t=>t[0]==='✅').length;reto.rot=true;pintaEd();
+ consigna(r.join(' ')+' '+F[reto.k][3]+' Pauta orientativa: discútela con tu instructor; el terreno real puede cambiarla.');anotar(`Ejercicio "${F[reto.k][0]}": ${n}/4`)}},$('barra'));
+// Fotos en el historial (máx. 6 miniaturas)
+let fotos=[];try{fotos=JSON.parse(localStorage.getItem('fotos'))||[]}catch(e){}
+const album=el('div',{},$('sPráctica'));
+function verFotos(){album.textContent='';fotos.forEach(f=>el('img',{src:f,alt:'Ejercicio guardado',style:'width:48%;margin:1%',onclick:()=>informe(f)},album))}
+$('bajar').addEventListener('click',()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=480*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);fotos=[c.toDataURL('image/jpeg',.6),...fotos].slice(0,6);try{localStorage.setItem('fotos',JSON.stringify(fotos))}catch(e){}verFotos()};i.src=final()});verFotos();
+// Nudos de quebrada: confluencias del escurrimiento (D8)
+function confluencias(h,n){const hacia=new Int32Array(n*n).fill(-1),acc=new Float32Array(n*n).fill(1),don=new Uint8Array(n*n);
+ for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i;let m=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=k+b*n+a,p=(h[k]-h[v])/Math.hypot(a,b);if(p>m){m=p;hacia[k]=v}}}
+ [...h.keys()].sort((a,b)=>h[b]-h[a]).forEach(k=>{const v=hacia[k];if(v<0)return;acc[v]+=acc[k];if(acc[k]>=40)don[v]++});
+ return[...don.keys()].filter(k=>don[k]>=2)}
+let nudos=[];
+el('button',{textContent:'Marcar nudos de quebrada',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat);nudos.forEach(m=>m.remove());nudos=confluencias(t.z,N).slice(0,25).map(k=>new maplibregl.Marker({color:'#7c3aed',scale:.6}).setLngLat([t.O+(k%N)*t.dx,t.Nn-(k/N|0)*t.dy]).addTo(map));alert(nudos.length+' posibles nudos (morado). Estimación: confirma en terreno.')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
+el('style',{textContent:`#barra{grid-template-columns:none!important;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:118px;overflow-x:auto;flex:none}#consigna{padding:8px;max-height:22vh;overflow:auto;background:var(--bg);flex:none;font-size:14px}#consigna[hidden]{display:none}`},document.head);
 </script></body></html>
