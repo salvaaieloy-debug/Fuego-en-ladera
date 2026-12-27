@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fuego en ladera: mapa 3D de Chile</title>
+<title>Fuego en ladera 2.0</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -31,6 +31,25 @@ input,select{font-size:16px!important}nav button{font-size:13px}a{color:var(--ac
 @media(min-width:1100px){body{grid-template-columns:minmax(0,1fr) 400px}}
 @media(max-height:500px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:100%}aside{border-left:1px solid var(--ln);border-top:0}}
 #sos{position:absolute;left:8px;top:64px;z-index:6;width:auto;background:#b91c1c;color:#fff;font-weight:700}#dsos{width:min(92vw,360px);background:var(--bg);color:var(--tx);border:2px solid #b91c1c;border-radius:14px}#dsos a{display:block;padding:14px;margin:6px 0;border:1px solid var(--ln);border-radius:10px;text-decoration:none;color:var(--tx);font-size:17px}
+
+/* vidrio líquido */
+:root{--glass:rgba(255,255,255,.62);--borde:rgba(255,255,255,.75)}
+@media(prefers-color-scheme:dark){:root{--glass:rgba(16,30,24,.6);--borde:rgba(255,255,255,.18)}}
+aside,#player,#blinea,#sos,#grande,#dsos,#barra{backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%)}
+aside,#player,#blinea,#dsos{background:var(--glass);border:1px solid var(--borde);box-shadow:0 8px 32px #0005,inset 0 1px 0 var(--borde)}
+button,select,aside input:not([type=checkbox]):not([type=range]),#dsos a{background:linear-gradient(160deg,var(--borde),transparent 45%),var(--glass)!important;border:1px solid var(--borde)!important;border-radius:16px!important;box-shadow:0 2px 8px #0002}
+#sim,nav [aria-selected=true]{background:linear-gradient(160deg,#fb923c,#c2410c)!important;color:#fff!important}
+#sos{background:linear-gradient(160deg,#ef4444dd,#991b1bdd)!important;border-radius:99px!important}#grande{border-radius:99px!important;color:var(--tx)}
+nav{background:var(--glass)!important;border-radius:20px;padding:4px!important;top:-8px!important}nav button{display:flex;flex-direction:column;align-items:center;font-size:11px!important;min-height:54px}nav span{font-size:20px}
+h2{border:0!important;background:linear-gradient(90deg,#c2410c44,transparent);padding:6px 10px;border-radius:12px}
+.marca{display:flex;align-items:center;gap:8px}.marca svg{width:36px;height:36px;flex:none}
+table{background:var(--glass);border-radius:14px}td{padding:6px 8px!important}
+@media(max-width:700px) and (orientation:portrait){
+body{display:block!important;position:relative}#map{position:absolute;inset:0;height:100%!important}
+aside{position:absolute;left:6px;right:6px;bottom:6px;height:46%;z-index:8;border-radius:28px}
+#player,#grande,.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:calc(46% + 14px)!important}
+#grande{bottom:calc(46% + 80px)!important}
+body.solomapa #player,body.solomapa .maplibregl-ctrl-bottom-left,body.solomapa .maplibregl-ctrl-bottom-right{bottom:30px!important}body.solomapa #grande{bottom:100px!important}}
 </style></head><body>
 <div id="map"></div><button id="sos">🚨 Emergencias</button><dialog id="dsos"><h2>Llamar a emergencias</h2><a href="tel:132">📞 Bomberos <b>132</b></a><a href="tel:130">📞 CONAF <b>130</b></a><a href="tel:133">📞 Carabineros <b>133</b></a><a href="tel:131">📞 Ambulancia SAMU <b>131</b></a>
 <a href="https://youtube.com/@proyectoojosdeaguilachile" target="_blank" rel="noopener">▶ Ver cámaras Ojo de Águila en YouTube</a><p id="coord"></p><button id="csos">Cerrar</button></dialog>
@@ -45,7 +64,7 @@ function avisar(t){const a=document.getElementById('aviso');a.textContent=t;a.hi
 window.addEventListener('error',()=>{if(!window.maplibregl)avisar('No se pudo cargar el motor de mapas. Abre este archivo en Chrome o Safari con internet, no en la vista previa del chat.');else avisar('El mapa no pudo iniciar. Prueba en Chrome con la aceleración gráfica activada.')},true);
 </script>
 <aside>
-<h1>Fuego en ladera</h1>
+<h1 class="marca"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#14532d"/><path d="M4 31l11-15 7 9 5-6 9 12z" fill="#4ade80"/><path d="M22 6c1 6 8 8 6 15-1 4-5 6-8 6s-8-2-8-8c0-3 2-5 3-7 0 3 2 4 3 4-1-4 1-7 4-10z" fill="#fb923c"/></svg>Fuego en ladera 2.0</h1>
 <select id="zona" aria-label="Zona">
 <option value="-71.55,-33.05">Valparaíso y Viña del Mar</option>
 <option value="-70.55,-33.45">Santiago, precordillera</option>
@@ -105,13 +124,14 @@ $('base').onchange=e=>{ver('sat',e.target.value==='sat');ver('topo',e.target.val
 $('veg').onchange=e=>ver('veg',e.target.checked);
 $('focos').onchange=e=>ver('focos',e.target.checked);
 
-let P=null,marker=null,turno=0;
+let climaFecha=null,P=null,marker=null,turno=0;
 const rumbo=a=>['N','NE','E','SE','S','SO','O','NO'][Math.round(((a%360)+360)%360/45)%8];
 const dif=(a,b)=>Math.abs(((a-b+540)%360)-180);
 const json=async u=>{const x=await fetch(u);if(!x.ok)throw Error(x.status);return x.json()};
 
 map.on('click',async e=>{
  if(modoLugar){modoLugar=false;$('lug').textContent='Agregar lugar en el mapa';nuevoLugar(e.lngLat.lng,e.lngLat.lat);return}
+ if(medir){punto(e.lngLat);return}
  if(modoCorta){actual.pts.push([e.lngLat.lng,e.lngLat.lat]);verLineas();return}
  const {lng,lat}=e.lngLat,n=++turno,d=90,dy=d/111320,dx=dy/Math.cos(lat*Math.PI/180);
  marker?.remove();marker=new maplibregl.Marker({color:'#c2410c'}).setLngLat(e.lngLat).addTo(map);
@@ -119,11 +139,11 @@ map.on('click',async e=>{
  try{
   const [el,w]=await Promise.all([
    json(`https://api.open-meteo.com/v1/elevation?latitude=${[lat,lat+dy,lat-dy,lat,lat]}&longitude=${[lng,lng,lng,lng+dx,lng-dx]}`),
-   json(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&forecast_hours=48&timezone=America%2FSantiago`)]);
+   json(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation&forecast_hours=48&timezone=America%2FSantiago`)]);
   if(n!==turno)return;
   const [z,no,su,es,oe]=el.elevation,gx=(es-oe)/(2*d),gy=(no-su)/(2*d);
   P={lng,lat,z,pend:Math.hypot(gx,gy)*100,sube:(Math.atan2(gx,gy)*180/Math.PI+360)%360,w:w.hourly};
-  $('hora').hidden=false;pintar();
+  $('hora').hidden=false;$('h').max=47;pintar();if(climaFecha)$('real').onclick();
  }catch(err){if(n===turno)$('info').textContent='No se pudieron cargar los datos. Revisa tu conexión y toca el mapa otra vez.'}
 });
 $('h').oninput=()=>P&&pintar();
@@ -205,7 +225,7 @@ function propagar(t,f,h0,dur){const T=new Float32Array(N*N).fill(Infinity),L=new
  const seg=[];lineas.forEach(l=>{const q=l.pts.map(([o,a])=>[(o-t.O)/t.dx,(t.Nn-a)/t.dy]);for(let k=1;k<q.length;k++)seg.push([q[k-1],q[k],l.w])});let saltos=0,detenido=0;
  const ini=(N*N-1)/2,ext=$('esc').value==='ext',vivo=+$('vivo').value,w=P.w;T[ini]=0;push(0,ini);
  while(h.length){const[t0,c]=pop();if(t0>T[c]||t0>dur||!f[c])continue;const i=c%N,j=c/N|0;if(!i||!j||i==N-1||j==N-1)continue;
-  const hr=Math.min(47,h0+(t0/60|0)),Tm=ext?35:w.temperature_2m[hr],H=ext?15:w.relative_humidity_2m[hr],Vv=ext?45:w.wind_speed_10m[hr],D=w.wind_direction_10m[hr];
+  const hr=Math.min(w.time.length-1,h0+(t0/60|0)),Tm=ext?35:w.temperature_2m[hr],H=ext?15:w.relative_humidity_2m[hr],Vv=ext?45:w.wind_speed_10m[hr],D=w.wind_direction_10m[hr];
   const gx=(t.z[c+1]-t.z[c-1])/(2*CEL),gy=(t.z[c-N]-t.z[c+N])/(2*CEL),m=Math.max(.02,hum(Tm,H)-(gy<-.15?.01:0));
   const k=cache[f[c]+'_'+m.toFixed(3)]??=roth(f[c],m,vivo),q=fuego(k,f[c],Vv,(D+180)*Math.PI/180,gx,gy);L[c]=q.L;V[c]=q.R;
   if(q.R<=0)continue;
@@ -244,8 +264,8 @@ pintarLugares();
 $('caso').onchange=e=>{if(!e.target.value)return;const[x,y,f]=e.target.value.split(',');$('fecha').value=f;map.flyTo({center:[+x,+y],zoom:12})};
 $('real').onclick=async()=>{if(!P||!$('fecha').value)return alert('Toca el punto de inicio en el mapa y elige una fecha.');
  const p=P,f=$('fecha').value,f2=new Date(Date.parse(f)+2*864e5).toISOString().slice(0,10);
- try{const w=(await json(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lng}&start_date=${f}&end_date=${f2}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=America%2FSantiago`)).hourly;
-  if(w.temperature_2m[13]==null)throw 0;p.w=w;$('h').max=w.time.length-24;$('h').value=13;$('esc').value='pro';pintar()}catch(e){alert('No hay clima disponible para esa fecha.')}};
+ try{const w=(await json(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lng}&start_date=${f}&end_date=${f2}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation&timezone=America%2FSantiago`)).hourly;
+  if(w.temperature_2m[13]==null)throw 0;p.w=w;climaFecha=f;$('h').max=w.time.length-24;$('h').value=13;$('esc').value='pro';pintar()}catch(e){alert('No hay clima disponible para esa fecha.')}};
 // Foto del mapa para dibujar
 const lz=$('lienzo'),cx=lz.getContext('2d');let pasos=[],dib=false;
 const xy=e=>{const r=lz.getBoundingClientRect();return[(e.clientX-r.left)*lz.width/r.width,(e.clientY-r.top)*lz.height/r.height]};
@@ -278,7 +298,7 @@ function animar(){parar();$('play').textContent='Pausa';let antes=performance.no
  const paso=ahora=>{minuto=Math.min(dur,minuto+(ahora-antes)/1000*dur/20*+$('vel').value);antes=ahora;if(ahora-pintado>60||minuto>=dur){pintado=ahora;irA(minuto)}if(minuto<dur)anim=requestAnimationFrame(paso);else parar()};anim=requestAnimationFrame(paso)}
 $('play').onclick=()=>{if(anim)return parar();if(minuto>=+$('t').max)minuto=0;animar()};
 $('t').oninput=e=>{parar();G&&irA(+e.target.value)};
-const modo=on=>{modoCorta=on;barraLinea.hidden=!on;$('cor').textContent=on?'Dibujando: toca el mapa':'Trazar línea'};
+const modo=on=>{modoCorta=on;barraLinea.hidden=!on;$('cor').textContent=on?'Dibujando: toca el mapa':'🪓 Trazar línea'};
 $('cor').onclick=()=>{if(modoCorta)return modo(false);actual={pts:[],w:+$('ancho').value};lineas.push(actual);parar();modo(true)};
 $('punto').onclick=()=>{actual.pts.pop();verLineas()};
 $('listo').onclick=()=>{modo(false);if(actual.pts.length<2)lineas.pop();verLineas();if(G)$('res').textContent='Línea lista. Vuelve a simular para ver si contiene el fuego.'};
@@ -290,7 +310,7 @@ const nav=document.createElement('nav');panel.prepend(nav);
 function pestana(n){for(const k in grupos){$('s'+k).hidden=k!==n;$('p'+k).setAttribute('aria-selected',k===n)}panel.scrollTop=0}
 for(const k in grupos){const s=document.createElement('section');s.id='s'+k;s.append(...grupos[k]);panel.append(s);const b=document.createElement('button');b.id='p'+k;b.textContent=k;b.onclick=()=>pestana(k);nav.append(b)}
 pestana('Mapa');
-map.on('click',()=>{if(!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
+map.on('click',()=>{if(!medir&&!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
 // Detector de posible humo: cambio persistente, grisáceo y agrupado (160x90)
 function crearDetector(){let fondo=null;const cont=new Uint8Array(144);
  return px=>{const gris=new Float32Array(14400),cand=new Uint8Array(144);let cambio=0;
@@ -321,4 +341,108 @@ window.addEventListener('orientationchange',()=>setTimeout(()=>map.resize(),300)
 map.getContainer().append($('sos'));
 $('sos').onclick=()=>{$('coord').textContent=P?'Punto marcado en el mapa (no es necesariamente donde estás): '+P.lat.toFixed(5)+', '+P.lng.toFixed(5):'Al llamar, indica comuna, sector y una referencia.';$('dsos').showModal()};
 $('csos').onclick=()=>$('dsos').close();
+const iconos={Mapa:'🗺️',Punto:'📍',Fuego:'🔥',Lugares:'🌲','Vigía':'🦅'};
+for(const k in iconos)$('p'+k).innerHTML='<span aria-hidden="true">'+iconos[k]+'</span>'+k;
+const titulos={'Lugares':'🏕️','Entrenamiento':'🧑‍🚒','Análisis':'⛰️','Simulador':'🔥','Ojo':'🦅'};
+document.querySelectorAll('aside h2').forEach(h=>{const i=titulos[h.textContent.split(' ')[0]];if(i)h.textContent=i+' '+h.textContent});
+$('sim').textContent='🔥 '+$('sim').textContent;$('cor').textContent='🪓 Trazar línea';$('foto').textContent='📸 Tomar foto del mapa y dibujar';
+// GPS
+let yo=null,miMarca=null;
+const boton=(id,t,padre,antes)=>{const b=document.createElement('button');b.id=id;b.textContent=t;padre.insertBefore(b,antes||null);return b};
+function ubicar(volar){if(!navigator.geolocation)return alert('Este equipo no permite usar la ubicación.');
+ $('coord').textContent='Buscando tu ubicación…';
+ navigator.geolocation.getCurrentPosition(g=>{const{latitude:a,longitude:o,accuracy:m}=g.coords;yo=a.toFixed(5)+', '+o.toFixed(5);
+  miMarca?.remove();miMarca=new maplibregl.Marker({color:'#16a34a'}).setLngLat([o,a]).addTo(map);if(volar)map.flyTo({center:[o,a],zoom:14});
+  $('coord').textContent='Tu ubicación: '+yo+' (margen aprox. '+Math.round(m)+' m)'},
+ ()=>{$('coord').textContent='No pude obtener tu ubicación. Activa el GPS y da permiso.';if(volar)alert($('coord').textContent)},{enableHighAccuracy:true,timeout:15000})}
+boton('gps','📡 Mi ubicación',$('sMapa'),$('sMapa').firstChild).onclick=()=>ubicar(true);
+boton('enviar','📤 Compartir mi ubicación',$('dsos'),$('csos')).onclick=async()=>{if(!yo)return ubicar(false);const t='Mi ubicación: https://maps.google.com/?q='+yo.replace(' ','');
+ try{navigator.share?await navigator.share({text:t}):(await navigator.clipboard.writeText(t),alert('Enlace copiado.'))}catch(e){}};
+$('sos').addEventListener('click',()=>ubicar(false));
+// Volver al pronóstico
+boton('pron','Volver al pronóstico actual',$('sFuego'),$('real').nextSibling).onclick=()=>{climaFecha=null;$('fecha').value='';$('caso').value='';if(P)map.fire('click',{lngLat:{lng:P.lng,lat:P.lat}})};
+// Compartir lugares por enlace
+boton('clug','🔗 Compartir mis lugares',$('sLugares'),$('lista')).onclick=async()=>{if(!lugares.length)return alert('Aún no tienes lugares.');
+ const u=location.href.split('#')[0]+'#l='+encodeURIComponent(JSON.stringify(lugares.map(l=>[l.n,+l.x.toFixed(5),+l.y.toFixed(5)])));
+ try{navigator.share?await navigator.share({url:u}):(await navigator.clipboard.writeText(u),alert('Enlace copiado.'))}catch(e){}};
+try{if(location.hash.startsWith('#l=')){const n=JSON.parse(decodeURIComponent(location.hash.slice(3))).filter(a=>typeof a[0]==='string'&&isFinite(a[1])&&isFinite(a[2]));
+ if(n.length&&confirm('¿Agregar '+n.length+' lugares compartidos?')){n.forEach(([t,x,y])=>lugares.push({n:t,x,y,on:true}));guardar()}history.replaceState(null,'',location.pathname)}}catch(e){}
+// Guardar lo visitado para usarlo con poca señal
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const el=(tag,prop,padre)=>{const n=Object.assign(document.createElement(tag),prop);padre.append(n);return n};
+const titulo=(p,t)=>el('h2',{textContent:t},p);
+function grafico(c,series,pie){const x=c.getContext('2d');c.width=320;c.height=110;x.clearRect(0,0,320,110);x.font='11px system-ui';
+ series.forEach(([nom,v,col],s)=>{const min=Math.min(...v),max=Math.max(...v),r=max-min||1;x.strokeStyle=x.fillStyle=col;x.lineWidth=2;x.beginPath();v.forEach((y,i)=>x[i?'lineTo':'moveTo'](i/(v.length-1||1)*316+2,86-(y-min)/r*68));x.stroke();x.fillText(`${nom} ${Math.round(min)}–${Math.round(max)}`,2+s*108,11)});
+ x.fillStyle='#888';x.fillText(pie,2,104)}
+// Clima: evolución, lluvia y vigencia
+const caja=el('div',{},$('sPunto')),graf=el('canvas',{style:'width:100%'},caja),nota=el('p',{},caja);
+const pintarBase=pintar;pintar=()=>{pintarBase();const w=P.w,i=+$('h').value;
+ grafico(graf,[['°C',w.temperature_2m,'#ef4444'],['HR %',w.relative_humidity_2m,'#3b82f6'],['km/h',w.wind_speed_10m,'#16a34a']],w.time[0].replace('T',' ')+' → '+w.time.at(-1).replace('T',' '));
+ const viejo=!climaFecha&&Date.now()-Date.parse(w.time[0])>2*36e5;
+ nota.textContent=`Lluvia a esa hora: ${w.precipitation?.[i]??'sin dato'} mm. Fuente: Open-Meteo (modelo, no estación). Primer dato: ${w.time[0].replace('T',' ')}.`+(viejo?' ⚠ Pronóstico antiguo guardado: actualiza con internet.':'')};
+// Focos por fecha
+titulo($('sMapa'),'Focos de calor');const dia=el('select',{ariaLabel:'Fecha de focos'},$('sMapa'));
+[0,1,2,3].forEach(d=>{const f=new Date(Date.now()-d*864e5).toISOString().slice(0,10);el('option',{value:f,textContent:['Hoy','Ayer','Hace 2 días','Hace 3 días'][d]+' ('+f+' UTC)'},dia)});
+dia.onchange=()=>map.getSource('focos').setTiles([map.getStyle().sources.focos.tiles[0].split('&TIME=')[0]+'&TIME='+dia.value]);map.on('load',dia.onchange);
+el('p',{textContent:'NASA VIIRS: anomalías térmicas, no incendios confirmados.'},$('sMapa'));
+el('button',{textContent:'🌓 Modo claro / oscuro',onclick:()=>{const osc=document.documentElement.dataset.t!=='o';document.documentElement.dataset.t=osc?'o':'c';
+ for(const[k,a,b]of[['--bg','#14211c','#e9ede8'],['--tx','#e6eee8','#15251f'],['--glass','rgba(16,30,24,.75)','rgba(255,255,255,.8)'],['--ln','#3a4c43','#b9c4bc'],['--borde','#fff3','#fffc']])document.documentElement.style.setProperty(k,osc?a:b)}},$('sMapa'));
+// Capa de pendientes
+titulo($('sPunto'),'⛰️ Pendientes (6×6 km)');const lim=['15','30','45'].map((v,i)=>{const l=el('label',{textContent:['Moderada desde %','Fuerte desde %','Muy pronunciada desde %'][i]},$('sPunto'));return el('input',{type:'number',value:v},l)});
+el('button',{textContent:'Mostrar pendientes en el punto',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat),c=el('canvas',{width:N,height:N},document.createDocumentFragment()),x=c.getContext('2d'),im=x.createImageData(N,N),u=lim.map(l=>+l.value);
+ for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i,p=Math.hypot(t.z[k+1]-t.z[k-1],t.z[k-N]-t.z[k+N])/(2*CEL)*100;im.data.set(p>=u[2]?[220,38,38,170]:p>=u[1]?[249,115,22,160]:p>=u[0]?[250,204,21,140]:[34,197,94,110],k*4)}
+ x.putImageData(im,0,0);const[o,s,e,n]=t.box,d={url:c.toDataURL(),coordinates:[[o,n],[e,n],[e,s],[o,s]]};if(map.getSource('pen'))map.getSource('pen').updateImage(d);else{map.addSource('pen',{type:'image',...d});map.addLayer({id:'pen',type:'raster',source:'pen'})}map.setLayoutProperty('pen','visibility','visible')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
+el('button',{textContent:'Ocultar pendientes',onclick:()=>map.getLayer('pen')&&map.setLayoutProperty('pen','visibility','none')},$('sPunto'));
+el('p',{textContent:'Verde suave, amarillo moderada, naranjo fuerte, rojo muy pronunciada. Rangos orientativos.'},$('sPunto'));
+// Medir y perfil
+let medir=false,ruta=[];titulo($('sPunto'),'📏 Medir y perfil');
+const bm=el('button',{textContent:'Iniciar medición',onclick:()=>{medir=!medir;if(medir){ruta=[];verRuta()}bm.textContent=medir?'Terminar medición':'Iniciar medición'}},$('sPunto')),res=el('p',{},$('sPunto')),perfil=el('canvas',{style:'width:100%'},$('sPunto'));
+const metros=(a,b)=>Math.hypot((b[0]-a[0])*111320*Math.cos(a[1]*Math.PI/180),(b[1]-a[1])*111320);
+const area=r=>Math.abs(r.reduce((s,a,i)=>{const b=r[(i+1)%r.length],f=v=>[(v[0]-r[0][0])*111320*Math.cos(r[0][1]*Math.PI/180),(v[1]-r[0][1])*111320],p=f(a),q=f(b);return s+p[0]*q[1]-q[0]*p[1]},0))/2;
+function verRuta(){const data={type:'Feature',geometry:{type:'LineString',coordinates:ruta}};if(map.getSource('ruta'))map.getSource('ruta').setData(data);else{map.addSource('ruta',{type:'geojson',data});map.addLayer({id:'ruta',type:'line',source:'ruta',paint:{'line-color':'#a855f7','line-width':4}})}}
+async function punto(ll){ruta.push([ll.lng,ll.lat]);if(ruta.length<2)return;verRuta();const tramos=ruta.slice(1).map((b,i)=>metros(ruta[i],b)),total=tramos.reduce((a,b)=>a+b);
+ res.textContent=`Distancia: ${(total/1000).toFixed(2)} km.`+(ruta.length>2?` Área si se cierra: ${(area(ruta)/1e4).toFixed(1)} ha.`:'');
+ const pts=Array.from({length:60},(_,k)=>{let d=total*k/59,i=0;while(i<tramos.length-1&&d>tramos[i])d-=tramos[i++];const t=Math.min(1,d/(tramos[i]||1));return[0,1].map(c=>ruta[i][c]+(ruta[i+1][c]-ruta[i][c])*t)});
+ try{const z=(await json(`https://api.open-meteo.com/v1/elevation?latitude=${pts.map(p=>p[1].toFixed(5))}&longitude=${pts.map(p=>p[0].toFixed(5))}`)).elevation;grafico(perfil,[['Altitud m',z,'#a855f7']],'Perfil de elevación, inicio → fin')}catch(e){res.textContent+=' Sin perfil: falta conexión.'}}
+// Comparar escenarios
+titulo($('sFuego'),'📊 Evolución y comparación');const gs=el('canvas',{style:'width:100%'},$('sFuego')),tabla=el('p',{},$('sFuego'));let A=null,B=null,ultimo=null;
+const resumen=()=>{const d=+$('t').max,serie=Array.from({length:25},(_,k)=>G.r.T.filter(t=>t<=d*k/24).length*CEL*CEL/1e4);return{serie,txt:`${$('comb').selectedOptions[0].text}, ${$('esc').value==='ext'?'clima extremo':'clima del punto'}, ${d/60} h: ${Math.round(serie[24])} ha`}};
+const dibujarBase=dibujar;dibujar=m=>{dibujarBase(m);if(G!==ultimo){ultimo=G;B=resumen();grafico(gs,[['ha',B.serie,'#ea580c']],'Superficie simulada en el tiempo');tabla.textContent='Actual: '+B.txt+(A?' | Escenario A: '+A.txt:'')}};
+el('button',{textContent:'Guardar como escenario A',onclick:()=>{if(!B)return alert('Primero simula.');A=B;tabla.textContent='Escenario A guardado: '+A.txt+'. Cambia condiciones y simula otra vez.'}},$('sFuego'));
+// OCELA y respaldo
+titulo($('sLugares'),'🧑‍🚒 OCELA');['Observación: ¿quién vigila y desde dónde?','Comunicación: ¿frecuencia y contacto confirmados?','Escape: ¿dos vías reconocidas?','Lugar seguro: ¿identificado y alcanzable?','Atención al fuego: ¿cambios de viento o intensidad?'].forEach(t=>{const l=el('label',{},$('sLugares'));el('input',{type:'checkbox'},l);l.append(' '+t)});
+el('p',{textContent:'Apoyo educativo. No reemplaza al jefe de incidente ni los protocolos.'},$('sLugares'));
+[['✚ Punto de encuentro'],['➜ Ruta de evacuación']].forEach(([v])=>el('option',{value:v,textContent:v.slice(2)},$('sello')));
+titulo($('sLugares'),'💾 Respaldo');
+el('button',{textContent:'Descargar respaldo',onclick:()=>{el('a',{download:'respaldo-fuego.json',href:'data:application/json,'+encodeURIComponent(JSON.stringify({lugares,lineas}))},document.body).click()}},$('sLugares'));
+el('input',{type:'file',accept:'.json',ariaLabel:'Restaurar respaldo',onchange:async e=>{try{const d=JSON.parse(await e.target.files[0].text());lugares=d.lugares.filter(l=>typeof l.n==='string'&&isFinite(l.x)&&isFinite(l.y));lineas=d.lineas.filter(l=>Array.isArray(l.pts));guardar();verLineas();alert('Respaldo restaurado.')}catch(x){alert('Archivo no válido.')}}},$('sLugares'));
+// Práctica: la primera opción es la correcta (se mezclan al mostrar)
+const CASOS=[
+['Quebrada estrecha','Tu cuadrilla trabaja en la parte alta de una quebrada cerrada y aparece fuego abajo.',['Salir a tiempo por la ruta de escape lateral hacia la zona segura','Subir por el fondo de la quebrada','Esperar a ver las llamas de cerca'],'La quebrada actúa como chimenea: el fuego puede subir mucho más rápido que las personas.'],
+['Cambio de viento','Trabajas en un flanco y anuncian un cambio de viento hacia tu lado.',['Replegarte a la zona segura y reevaluar','Seguir hasta terminar la línea','Pasar delante de la cabeza del fuego'],'Con el cambio de viento, un flanco puede transformarse en cabeza.'],
+['Material rodante','Construyes línea en ladera fuerte, por debajo del fuego.',['Poner observador y vigilar focos que rueden bajo la cuadrilla','Mirar solo el frente de arriba','Descansar justo bajo el borde'],'Troncos y brasas que ruedan pueden encender fuego debajo y encerrarte.'],
+['Zona de seguridad','¿Cuál elegirías?',['Área amplia ya quemada y fría, con acceso despejado','Fondo de una quebrada húmeda','Portezuelo con matorral bajo'],'Debe tener poco o ningún combustible, tamaño suficiente y una ruta para llegar.'],
+['Portezuelo','El equipo quiere descansar en un portezuelo sobre el incendio.',['Buscar otro lugar, porque el portezuelo canaliza viento y fuego','Quedarse, porque está en altura','Dormir allí con un solo radio'],'Los portezuelos aceleran el viento y suelen recibir primero la carrera del fuego.'],
+['Exposición','En Chile, con igual vegetación, ¿qué ladera suele tener el combustible más seco en la tarde?',['La de exposición norte o noroeste','La de exposición sur','Todas por igual'],'En el hemisferio sur las laderas norte reciben más sol.'],
+['Anclaje','¿Dónde comienzas una línea cortafuego?',['En un punto de anclaje como un camino, roca o área sin combustible','En la mitad del flanco','Frente a la cabeza'],'El anclaje evita que el fuego rodee el extremo de la línea.'],
+['Comunicación','Pierdes contacto con el observador y no ves el fuego.',['Detener el trabajo e ir a la zona segura hasta recuperar contacto','Seguir trabajando más rápido','Enviar a una persona sola a mirar'],'Sin observación ni comunicación no se cumple OCELA.']];
+let historial=[];try{historial=JSON.parse(localStorage.getItem('historial'))||[]}catch(e){}
+grupos['Práctica']=[];const sec=el('section',{id:'sPráctica',hidden:true},panel);
+el('button',{id:'pPráctica',innerHTML:'<span aria-hidden="true">🎓</span>Práctica',onclick:()=>pestana('Práctica')},nav);
+titulo(sec,'🎓 Entrenamiento (casos ficticios)');const juego=el('div',{},sec);titulo(sec,'🗂️ Historial');const lista=el('div',{},sec);
+function verHistorial(){lista.textContent='';historial.slice(-10).reverse().forEach(t=>el('p',{textContent:t},lista))}
+function anotar(t){historial=[...historial,new Date().toLocaleString('es-CL')+': '+t].slice(-30);try{localStorage.setItem('historial',JSON.stringify(historial))}catch(e){}verHistorial()}
+let n=0,buenas=0;
+function caso(){juego.textContent='';if(n>=CASOS.length){anotar(`Práctica: ${buenas} de ${CASOS.length}`);el('p',{textContent:`Terminaste: ${buenas} de ${CASOS.length} correctas.`},juego);el('button',{textContent:'Repetir',onclick:()=>{n=buenas=0;caso()}},juego);return}
+ const[t,q,op,why]=CASOS[n];el('p',{textContent:`Caso ${n+1} de ${CASOS.length}: ${t}. ${q}`},juego);let listo=false;const fb=document.createElement('p');fb.setAttribute('aria-live','polite');
+ op.map(o=>[Math.random(),o]).sort((a,b)=>a[0]-b[0]).forEach(([,o])=>el('button',{textContent:o,onclick:()=>{if(listo)return;listo=true;const ok=o===op[0];buenas+=ok;fb.textContent=(ok?'✅ Correcto. ':'❌ La mejor opción es: '+op[0]+'. ')+why;el('button',{textContent:'Siguiente',onclick:()=>{n++;caso()}},juego)}},juego));juego.append(fb)}
+caso();verHistorial();
+el('button',{textContent:'Borrar historial',onclick:()=>{if(confirm('¿Borrar el historial?')){historial=[];try{localStorage.removeItem('historial')}catch(e){}verHistorial()}}},sec);
+// Cada simulación nueva queda en el historial
+let anotada=null;const dibujarV2=dibujar;dibujar=m=>{dibujarV2(m);if(G!==anotada){anotada=G;anotar('Simulación: '+B.txt)}};
+// Modo brigadista
+el('button',{textContent:'🧑‍🚒 Modo brigadista (botones grandes)',onclick:()=>{const on=document.body.classList.toggle('brigada');try{localStorage.setItem('brigada',on?1:'')}catch(e){}}},$('sMapa'));
+try{if(localStorage.getItem('brigada'))document.body.classList.add('brigada')}catch(e){}
+el('style',{textContent:`nav{grid-template-columns:repeat(6,1fr)!important}nav button{font-size:10px!important;padding:2px!important}
+body.brigada aside{font-size:18px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}body.brigada button,body.brigada select{min-height:62px;font-size:18px!important;font-weight:700;border-width:2px!important;border-color:var(--tx)!important}body.brigada nav button{font-size:11px!important}`},document.head);
 </script></body></html>
