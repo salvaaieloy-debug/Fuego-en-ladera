@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fuego en ladera 2.0</title>
+<title>Fuego en ladera 2.2</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -64,7 +64,7 @@ function avisar(t){const a=document.getElementById('aviso');a.textContent=t;a.hi
 window.addEventListener('error',()=>{if(!window.maplibregl)avisar('No se pudo cargar el motor de mapas. Abre este archivo en Chrome o Safari con internet, no en la vista previa del chat.');else avisar('El mapa no pudo iniciar. Prueba en Chrome con la aceleración gráfica activada.')},true);
 </script>
 <aside>
-<h1 class="marca"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#14532d"/><path d="M4 31l11-15 7 9 5-6 9 12z" fill="#4ade80"/><path d="M22 6c1 6 8 8 6 15-1 4-5 6-8 6s-8-2-8-8c0-3 2-5 3-7 0 3 2 4 3 4-1-4 1-7 4-10z" fill="#fb923c"/></svg>Fuego en ladera 2.0</h1>
+<h1 class="marca"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#14532d"/><path d="M4 31l11-15 7 9 5-6 9 12z" fill="#4ade80"/><path d="M22 6c1 6 8 8 6 15-1 4-5 6-8 6s-8-2-8-8c0-3 2-5 3-7 0 3 2 4 3 4-1-4 1-7 4-10z" fill="#fb923c"/></svg>Fuego en ladera 2.2</h1>
 <select id="zona" aria-label="Zona">
 <option value="-71.55,-33.05">Valparaíso y Viña del Mar</option>
 <option value="-70.55,-33.45">Santiago, precordillera</option>
@@ -298,7 +298,7 @@ const nav=document.createElement('nav');panel.prepend(nav);
 function pestana(n){for(const k in grupos){$('s'+k).hidden=k!==n;$('p'+k).setAttribute('aria-selected',k===n)}panel.scrollTop=0}
 for(const k in grupos){const s=document.createElement('section');s.id='s'+k;s.append(...grupos[k]);panel.append(s);const b=document.createElement('button');b.id='p'+k;b.textContent=k;b.onclick=()=>pestana(k);nav.append(b)}
 pestana('Mapa');
-map.on('click',()=>{if(!colocar&&!medir&&!modoCorta&&!modoLugar&&$('sFuego').hidden)pestana('Punto')});
+map.on('click',()=>{if(!colocar&&!medir&&!modoCorta&&!modoLugar&&!$('sMapa').hidden)pestana('Punto')});
 // Detector de posible humo: cambio persistente, grisáceo y agrupado (160x90)
 let umbralHumo=18;
 function crearDetector(){let fondo=null;const cont=new Uint8Array(144);
@@ -373,20 +373,15 @@ const pintarBase=pintar;pintar=()=>{pintarBase();const w=P.w,i=+$('h').value;
 // Focos por fecha
 titulo($('sMapa'),'Focos de calor');const dia=el('select',{ariaLabel:'Fecha de focos'},$('sMapa'));
 [0,1,2,3].forEach(d=>{const f=new Date(Date.now()-d*864e5).toISOString().slice(0,10);el('option',{value:f,textContent:['Hoy','Ayer','Hace 2 días','Hace 3 días'][d]+' ('+f+' UTC)'},dia)});
-dia.onchange=()=>map.getSource('focos').setTiles([map.getStyle().sources.focos.tiles[0].split('&TIME=')[0]+'&TIME='+dia.value]);map.on('load',dia.onchange);
+dia.onchange=()=>map.getSource('focos')?.setTiles([map.getStyle().sources.focos.tiles[0].split('&TIME=')[0]+'&TIME='+dia.value]);map.on('load',dia.onchange);
 el('p',{textContent:'NASA VIIRS: anomalías térmicas, no incendios confirmados.'},$('sMapa'));
 el('button',{textContent:'🌓 Modo claro / oscuro',onclick:()=>{const osc=document.documentElement.dataset.t!=='o';document.documentElement.dataset.t=osc?'o':'c';
  for(const[k,a,b]of[['--bg','#14211c','#e9ede8'],['--tx','#e6eee8','#15251f'],['--glass','rgba(16,30,24,.75)','rgba(255,255,255,.8)'],['--ln','#3a4c43','#b9c4bc'],['--borde','#fff3','#fffc']])document.documentElement.style.setProperty(k,osc?a:b)}},$('sMapa'));
 // Capa de pendientes
 titulo($('sPunto'),'⛰️ Pendientes (6×6 km)');const lim=['15','30','45'].map((v,i)=>{const l=el('label',{textContent:['Moderada desde %','Fuerte desde %','Muy pronunciada desde %'][i]},$('sPunto'));return el('input',{type:'number',value:v},l)});
-el('button',{textContent:'Mostrar pendientes en el punto',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat),c=el('canvas',{width:N,height:N},document.createDocumentFragment()),x=c.getContext('2d'),im=x.createImageData(N,N),u=lim.map(l=>+l.value);
- for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i,p=Math.hypot(t.z[k+1]-t.z[k-1],t.z[k-N]-t.z[k+N])/(2*CEL)*100;im.data.set(p>=u[2]?[220,38,38,170]:p>=u[1]?[249,115,22,160]:p>=u[0]?[250,204,21,140]:[34,197,94,110],k*4)}
- x.putImageData(im,0,0);const[o,s,e,n]=t.box,d={url:c.toDataURL(),coordinates:[[o,n],[e,n],[e,s],[o,s]]};if(map.getSource('pen'))map.getSource('pen').updateImage(d);else{map.addSource('pen',{type:'image',...d});map.addLayer({id:'pen',type:'raster',source:'pen'})}map.setLayoutProperty('pen','visibility','visible')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
-el('button',{textContent:'Ocultar pendientes',onclick:()=>map.getLayer('pen')&&map.setLayoutProperty('pen','visibility','none')},$('sPunto'));
-el('p',{textContent:'Verde suave, amarillo moderada, naranjo fuerte, rojo muy pronunciada. Rangos orientativos.'},$('sPunto'));
 // Medir y perfil
-let medir=false,ruta=[];titulo($('sPunto'),'📏 Medir y perfil');
-const bm=el('button',{textContent:'Iniciar medición',onclick:()=>{medir=!medir;if(medir){ruta=[];verRuta()}bm.textContent=medir?'Terminar medición':'Iniciar medición'}},$('sPunto')),res=el('p',{},$('sPunto')),perfil=el('canvas',{style:'width:100%'},$('sPunto'));
+let medir=false,ruta=[];titulo($('sPunto'),'📏 Perfil topográfico');
+const bm=el('button',{textContent:'Dibujar línea de perfil',onclick:()=>{medir=!medir;if(medir){ruta=[];verRuta()}bm.textContent=medir?'Terminar línea':'Dibujar línea de perfil'}},$('sPunto')),res=el('p',{},$('sPunto')),perfil=el('canvas',{style:'width:100%'},$('sPunto'));
 const metros=(a,b)=>Math.hypot((b[0]-a[0])*111320*Math.cos(a[1]*Math.PI/180),(b[1]-a[1])*111320);
 const area=r=>Math.abs(r.reduce((s,a,i)=>{const b=r[(i+1)%r.length],f=v=>[(v[0]-r[0][0])*111320*Math.cos(r[0][1]*Math.PI/180),(v[1]-r[0][1])*111320],p=f(a),q=f(b);return s+p[0]*q[1]-q[0]*p[1]},0))/2;
 function verRuta(){const data={type:'Feature',geometry:{type:'LineString',coordinates:ruta}};if(map.getSource('ruta'))map.getSource('ruta').setData(data);else{map.addSource('ruta',{type:'geojson',data});map.addLayer({id:'ruta',type:'line',source:'ruta',paint:{'line-color':'#a855f7','line-width':4}})}}
@@ -404,8 +399,6 @@ titulo($('sLugares'),'🧑‍🚒 OCELA');['Observación: ¿quién vigila y desd
 el('p',{textContent:'Apoyo educativo. No reemplaza al jefe de incidente ni los protocolos.'},$('sLugares'));
 [['✚ Punto de encuentro'],['➜ Ruta de evacuación']].forEach(([v])=>el('option',{value:v,textContent:v.slice(2)},$('sello')));
 titulo($('sLugares'),'💾 Respaldo');
-el('button',{textContent:'Descargar respaldo',onclick:()=>{el('a',{download:'respaldo-fuego.json',href:'data:application/json,'+encodeURIComponent(JSON.stringify({lugares,lineas}))},document.body).click()}},$('sLugares'));
-el('input',{type:'file',accept:'.json',ariaLabel:'Restaurar respaldo',onchange:async e=>{try{const d=JSON.parse(await e.target.files[0].text());lugares=d.lugares.filter(l=>typeof l.n==='string'&&isFinite(l.x)&&isFinite(l.y));lineas=d.lineas.filter(l=>Array.isArray(l.pts));guardar();verLineas();alert('Respaldo restaurado.')}catch(x){alert('Archivo no válido.')}}},$('sLugares'));
 // Práctica: la primera opción es la correcta (se mezclan al mostrar)
 const CASOS=[
 ['Quebrada estrecha','Tu cuadrilla trabaja en la parte alta de una quebrada cerrada y aparece fuego abajo.',['Salir a tiempo por la ruta de escape lateral hacia la zona segura','Subir por el fondo de la quebrada','Esperar a ver las llamas de cerca'],'La quebrada actúa como chimenea: el fuego puede subir mucho más rápido que las personas.'],
@@ -486,11 +479,6 @@ function verBrig(){marcas.forEach(m=>m.remove());marcas=brig.map(b=>{const d=doc
 titulo($('sLugares'),'🧑‍🚒 Herramientas de brigada en el mapa');const bs=el('select',{ariaLabel:'Símbolo'},$('sLugares'));SELLOS.forEach(s=>el('option',{textContent:s},bs));
 el('button',{textContent:'Colocar en el mapa',onclick:()=>{colocar=ll=>{brig.push({s:bs.value,x:ll.lng,y:ll.lat});colocar=null;verBrig()};alert('Toca el mapa para colocar: '+bs.value)}},$('sLugares'));verBrig();
 // Quebradas y divisorias (posición topográfica en 250 m)
-el('button',{textContent:'Mostrar quebradas y divisorias',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat),c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);
- for(let j=5;j<N-5;j++)for(let i=5;i<N-5;i++){let s=0;for(let b=-5;b<=5;b++)for(let a=-5;a<=5;a++)s+=t.z[(j+b)*N+i+a];const d=t.z[j*N+i]-s/121;if(Math.abs(d)>8)im.data.set(d<0?[37,99,235,170]:[180,83,9,170],(j*N+i)*4)}
- x.putImageData(im,0,0);const[o,s,e,n]=t.box,q={url:c.toDataURL(),coordinates:[[o,n],[e,n],[e,s],[o,s]]};if(map.getSource('tpi'))map.getSource('tpi').updateImage(q);else{map.addSource('tpi',{type:'image',...q});map.addLayer({id:'tpi',type:'raster',source:'tpi'})}map.setLayoutProperty('tpi','visibility','visible')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
-el('button',{textContent:'Ocultar quebradas',onclick:()=>map.getLayer('tpi')&&map.setLayoutProperty('tpi','visibility','none')},$('sPunto'));
-el('p',{textContent:'Azul: posibles quebradas o vaguadas. Café: posibles divisorias. Estimación del relieve; verifica en terreno.'},$('sPunto'));
 // Clima manual
 el('option',{value:'man',textContent:'Manual (valores de abajo)'},$('esc'));
 [['mT','Temperatura °C',30],['mH','Humedad %',25],['mV','Viento km/h (a 10 m)',25],['mD','Viento desde (grados: 0 N, 90 E)',180]].forEach(([id,t,v])=>el('input',{id,type:'number',value:v},el('label',{textContent:t},$('sFuego'))));
@@ -550,13 +538,6 @@ let fotos=[];try{fotos=JSON.parse(localStorage.getItem('fotos'))||[]}catch(e){}
 const album=el('div',{},$('sPráctica'));
 function verFotos(){album.textContent='';fotos.forEach(f=>el('img',{src:f,alt:'Ejercicio guardado',style:'width:48%;margin:1%',onclick:()=>informe(f)},album))}
 $('bajar').addEventListener('click',()=>{if(!fondo)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=480*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);fotos=[c.toDataURL('image/jpeg',.6),...fotos].slice(0,6);try{localStorage.setItem('fotos',JSON.stringify(fotos))}catch(e){}verFotos()};i.src=final()});verFotos();
-// Nudos de quebrada: confluencias del escurrimiento (D8)
-function confluencias(h,n){const hacia=new Int32Array(n*n).fill(-1),acc=new Float32Array(n*n).fill(1),don=new Uint8Array(n*n);
- for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i;let m=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=k+b*n+a,p=(h[k]-h[v])/Math.hypot(a,b);if(p>m){m=p;hacia[k]=v}}}
- [...h.keys()].sort((a,b)=>h[b]-h[a]).forEach(k=>{const v=hacia[k];if(v<0)return;acc[v]+=acc[k];if(acc[k]>=40)don[v]++});
- return[...don.keys()].filter(k=>don[k]>=2)}
-let nudos=[];
-el('button',{textContent:'Marcar nudos de quebrada',onclick:async()=>{if(!P)return alert('Primero toca el mapa.');try{const t=await terreno(P.lng,P.lat);nudos.forEach(m=>m.remove());nudos=confluencias(t.z,N).slice(0,25).map(k=>new maplibregl.Marker({color:'#7c3aed',scale:.6}).setLngLat([t.O+(k%N)*t.dx,t.Nn-(k/N|0)*t.dy]).addTo(map));alert(nudos.length+' posibles nudos (morado). Estimación: confirma en terreno.')}catch(e){alert('No se pudo cargar el relieve.')}}},$('sPunto'));
 el('style',{textContent:`#barra{grid-template-columns:none!important;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:118px;overflow-x:auto;flex:none}#consigna{padding:8px;max-height:22vh;overflow:auto;background:var(--bg);flex:none;font-size:14px}#consigna[hidden]{display:none}`},document.head);
 // Contenido resumido del Temario de capacitación diaria CONAF 2021 y afiche "19 situaciones"
 const S19=['Terreno que no se vio de día','Sin áreas de seguridad ni rutas de escape identificadas','Sin conocer el tiempo y factores locales','Sin información de estrategia, tácticas y peligros','Instrucciones o tareas poco claras','Sin comunicación entre el personal','Incendio sin reconocer ni evaluar','Línea de fuego sin anclaje seguro','Línea ladera abajo sobre el incendio','Ataque directo con comportamiento extremo, o que pueda generarse','Combustible sin quemar entre el personal y el incendio','Sin ver el fuego principal ni hablar con quien lo ve','Material rodante que puede iniciar fuegos abajo','Tiempo cada vez más caluroso y seco','Viento que aumenta o cambia de dirección','Pavesas que cruzan la línea de control','Terreno o combustible que dificulta el escape','Somnolencia por monóxido de carbono','Descansar bajo un vehículo (nunca)'];
@@ -634,4 +615,144 @@ el('button',{textContent:'📈 Descargar gráfico (imagen)',onclick:()=>{if(!G)r
 // Guardar análisis y avisar datos faltantes
 el('button',{textContent:'💾 Guardar este análisis',onclick:()=>{if(!P)return alert('Primero toca el mapa.');anotar(`Análisis ${P.lat.toFixed(4)}, ${P.lng.toFixed(4)}: `+[...$('info').querySelectorAll('tr')].map(r=>r.cells[0].textContent+' '+r.cells[1].textContent).join('; '))}},$('sPunto'));
 const pintarV3=pintar;pintar=()=>{pintarV3();$('info').innerHTML=$('info').innerHTML.replace(/(null|undefined|NaN)/g,'sin dato')};
+// ESTADO DE DATOS: qué respondió, cuándo, y si es una copia guardada
+const estado={},fetchBase=window.fetch.bind(window);
+const FUENTES=[['Pronóstico','api.open-meteo.com/v1/forecast'],['Clima histórico','archive-api'],['Elevación','v1/elevation'],['Focos FIRMS','firms.modaps'],['Búsqueda','nominatim']];
+const hace=t=>new Date(t).toLocaleString('es-CL');
+const chip=el('button',{id:'chip'},map.getContainer()),caja8=el('div',{},$('sMapa'));$('sMapa').prepend(caja8);
+titulo(caja8,'📶 Estado de datos');const lista8=el('div',{},caja8),sondas=el('div',{},caja8);
+function verEstado(){const e=Object.entries(estado),copia=e.find(([,v])=>v.guardado!==null&&v.ok),falla=e.find(([,v])=>!v.ok);
+ chip.textContent=!navigator.onLine?'🔴 Sin conexión':copia?'🟠 Datos guardados':falla?'🟠 Falló: '+falla[0]:'🟢 En línea';
+ lista8.textContent='';if(!e.length)el('p',{textContent:'Aún no se han pedido datos.'},lista8);
+ e.forEach(([n,v])=>el('p',{className:!v.ok||v.guardado!==null?'al':'',textContent:`${n}: `+(!v.ok?`falló ${hace(v.t)}`:v.guardado!==null?`COPIA GUARDADA ${+v.guardado?hace(+v.guardado):'de fecha desconocida'}, no es actual`:`recibido ${hace(v.t)}`)},lista8))}
+window.fetch=async(u,o)=>{const f=FUENTES.find(([,p])=>String(u).includes(p));if(!f||String(u).includes('comprobar='))return fetchBase(u,o);
+ try{const r=await fetchBase(u,{signal:AbortSignal.timeout(15000),...o});estado[f[0]]={ok:r.ok,t:Date.now(),guardado:r.headers.get('x-guardado')};verEstado();return r}catch(x){estado[f[0]]={ok:false,t:Date.now(),guardado:null};verEstado();throw x}};
+const PRUEBAS=[['Relieve 3D','https://s3.amazonaws.com/elevation-tiles-prod/terrarium/0/0/0.png'],['Satélite','https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/0/0/0'],['Topográfico','https://a.tile.opentopomap.org/0/0/0.png'],['Vegetación','https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer?f=json'],['NASA GIBS','https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_Thermal_Anomalies_375m_All&STYLES=&SRS=EPSG:3857&BBOX=-8000000,-4000000,-7900000,-3900000&WIDTH=16&HEIGHT=16&FORMAT=image/png'],['Clima','https://api.open-meteo.com/v1/forecast?latitude=-33&longitude=-71&current=temperature_2m']];
+el('button',{textContent:'Comprobar fuentes ahora',onclick:async()=>{sondas.textContent='Comprobando…';const r=await Promise.all(PRUEBAS.map(async([n,u])=>{try{const x=await fetchBase(u+(u.includes('?')?'&':'?')+'comprobar='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});return[n,x.ok]}catch(e){return[n,false]}}));
+ sondas.textContent='';r.forEach(([n,ok])=>el('p',{className:ok?'':'al',textContent:(ok?'✅ ':'❌ ')+n+(ok?' responde':' no responde')},sondas));el('p',{textContent:'Comprobado a las '+new Date().toLocaleTimeString('es-CL')+'.'},sondas)}},caja8);
+chip.onclick=()=>{document.body.classList.contains('solomapa')&&$('grande').click();pestana('Mapa')};
+addEventListener('online',verEstado);addEventListener('offline',verEstado);setInterval(verEstado,60000);verEstado();
+el('style',{textContent:'#chip{position:absolute;left:8px;top:8px;z-index:6;width:auto;min-height:40px;border-radius:99px!important;color:var(--tx);font-weight:700;background:var(--bg)!important}'},document.head);
+// 2.1 ESTABILIDAD: guardado, respaldo, modos y estado de fuentes
+let restaurando=false,avisado=false;
+const setBase=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){try{setBase.call(this,k,v)}catch(e){if(!avisado){avisado=true;alert('No queda espacio para guardar. Descarga un respaldo y borra fotos o historial.')}throw e}};
+const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const guarda=(k,v)=>{if(!restaurando)try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// Líneas cortafuego
+const lineasBase=verLineas;verLineas=()=>{guarda('lineas',lineas);try{lineasBase()}catch(e){}};
+lineas=leer('lineas',[]).filter(l=>Array.isArray(l.pts));
+// Ahorro de recursos para teléfonos lentos
+const ahorro=el('input',{type:'checkbox',id:'ahorro'},el('label',{textContent:'Ahorro de recursos (sin vidrio ni relieve 3D) '},$('sMapa')));
+ahorro.onchange=()=>{document.body.classList.toggle('ahorro',ahorro.checked);map.setTerrain(ahorro.checked?null:{source:'dem',exaggeration:1.4});map.setPixelRatio(ahorro.checked?1:devicePixelRatio)};
+// Configuración, pestaña, vista y último punto. Las listas de seguridad no se guardan a propósito.
+const CAMPOS=()=>[...'base veg focos zona comb vivo esc dur ancho mT mH mV mD vel color grosor ahorro'.split(' ').map($),...campos,...lim,sn,zl];
+const aj=leer('ajustes',{}),vista=leer('vista',null);let listo=false,espera;
+const valor=c=>c.type==='checkbox'?c.checked:c.value;
+function guardarAjustes(){if(!listo)return;guarda('ajustes',{v:CAMPOS().map(valor),tab:Object.keys(grupos).find(k=>!$('s'+k).hidden),tema:document.documentElement.dataset.t,punto:P?[P.lng,P.lat]:aj.punto})}
+const pronto=()=>{clearTimeout(espera);espera=setTimeout(guardarAjustes,600)};['input','change','click'].forEach(t=>document.addEventListener(t,pronto));
+CAMPOS().forEach((c,i)=>{const v=aj.v?.[i];if(v!==undefined)c[c.type==='checkbox'?'checked':'value']=v});
+map.on('load',()=>{CAMPOS().forEach((c,i)=>{if(aj.v?.[i]!==undefined&&!campos.includes(c))['input','change'].forEach(t=>c.dispatchEvent(new Event(t)))});
+ if(vista)map.jumpTo(vista);if(aj.punto)map.fire('click',{lngLat:{lng:aj.punto[0],lat:aj.punto[1]}});verLineas();
+ const tema=[...$('sMapa').querySelectorAll('button')].find(b=>b.textContent.startsWith('🌓'));if(aj.tema){tema.click();if(aj.tema==='c')tema.click()}
+ if(grupos[aj.tab])pestana(aj.tab);listo=true});
+map.on('moveend',()=>{if(listo)guarda('vista',{center:map.getCenter().toArray(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()})});
+// Dibujo sobre la foto: se guarda solo y se puede recuperar
+let pend;const guardarDibujo=()=>{if(fondo&&objs.length)guarda('dibujo',{f:fondo.toDataURL('image/jpeg',.7),o:objs})};
+const luego=()=>{clearTimeout(pend);pend=setTimeout(guardarDibujo,700)};$('lienzo').addEventListener('pointerup',luego);$('barra').addEventListener('click',luego);
+el('button',{textContent:'🖼️ Recuperar último dibujo',onclick:()=>{const d=leer('dibujo',null);if(!d)return alert('No hay dibujos guardados.');const im=new Image();im.onload=()=>{fondo=document.createElement('canvas');fondo.width=im.width;fondo.height=im.height;fondo.getContext('2d').drawImage(im,0,0);objs=d.o;rehechos=[];sel=null;$('editor').hidden=false;ajustar()};im.src=d.f}},$('sLugares'));
+// Respaldo completo (no incluye la clave FIRMS)
+const LISTAS=['lugares','lineas','zonas','brig','historial','fotos'],OTROS=['ajustes','vista','dibujo'];
+el('button',{textContent:'💾 Descargar respaldo completo',onclick:()=>{guardarAjustes();guardarDibujo();const datos={};[...LISTAS,...OTROS].forEach(k=>{const v=leer(k,null);if(v!==null)datos[k]=v});bajar('respaldo-fuego.json','data:application/json,'+encodeURIComponent(JSON.stringify({version:'2.1',datos})))}},$('sLugares'));
+el('input',{type:'file',accept:'.json',ariaLabel:'Restaurar respaldo',onchange:async e=>{try{const j=JSON.parse(await e.target.files[0].text()),d=j.datos||j,ok=[...LISTAS.filter(k=>Array.isArray(d[k])),...OTROS.filter(k=>d[k]&&typeof d[k]==='object')];
+ if(!ok.length)throw 0;if(!confirm('Se reemplazarán: '+ok.join(', ')+'. ¿Continuar?'))return;if(d.fotos)d.fotos=d.fotos.filter(f=>String(f).startsWith('data:image/'));ok.forEach(k=>guarda(k,d[k]));restaurando=true;location.reload()}catch(x){alert('Archivo no válido.')}}},$('sLugares'));
+// Un solo modo de toque activo a la vez
+document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(!b)return;const cual=b.id==='lug'?'lug':b.id==='cor'?'cor':b===bm?'medir':b.textContent==='Colocar en el mapa'?'colocar':null;if(!cual)return;
+ if(cual!=='lug'){modoLugar=false;$('lug').textContent='Agregar lugar en el mapa'}if(cual!=='cor'&&modoCorta)$('listo').onclick();if(cual!=='medir'&&medir){medir=false;bm.textContent='Dibujar línea de perfil'}if(cual!=='colocar')colocar=null},true);
+// Al salir de la app: guardar y apagar la cámara
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;guardarAjustes();guardarDibujo();if(flujo){detener();$('estado').textContent='Cámara apagada al salir de la app. Vuelve a activarla.'}});
+// Capas de mapa: última carga o fallo
+const CAPAS={sat:'Satélite',topo:'Topográfico',dem:'Relieve',veg:'Vegetación',focos:'Focos NASA'},capas={},cz=el('div',{},caja8);
+map.on('data',e=>{if(e.tile&&CAPAS[e.sourceId])capas[e.sourceId]={t:Date.now()}});map.on('error',e=>{if(CAPAS[e.sourceId])capas[e.sourceId]={t:Date.now(),mal:true}});
+setInterval(()=>{cz.textContent='';Object.entries(capas).forEach(([k,v])=>el('p',{className:v.mal?'al':'',textContent:`${CAPAS[k]}: ${v.mal?'error':'cargado'} ${hace(v.t)}`+(v.mal?'':' (puede ser copia guardada)')},cz))},5000);
+el('style',{textContent:'body.ahorro *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}body.ahorro aside{background:var(--bg)}aside{overflow-x:hidden}aside img,aside canvas,aside input,aside select{max-width:100%}@media(max-width:380px){nav span{font-size:17px}nav button{font-size:9px!important}}'},document.head);
+// 2.2 TERRENO
+const teselas={};
+async function cota([o,a]){const n=2**13,X=(o+180)/360*n*256,Y=(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)/2*n*256,k=(X/256|0)+'/'+(Y/256|0);
+ teselas[k]??=img(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/${k}.png`).then(pix).catch(e=>{delete teselas[k];throw e});const d=await teselas[k],p=((Y%256|0)*256+(X%256|0))*4;return d[p]*256+d[p+1]+d[p+2]/256-32768}
+const nivel=p=>{const u=lim.map(l=>+l.value);return p>=u[2]?3:p>=u[1]?2:p>=u[0]?1:0},TONOS=[[34,197,94],[250,204,21],[249,115,22],[220,38,38]],NIV=['suave','moderada','fuerte','muy pronunciada'];
+// Perfil interactivo
+let perf=null,cursor=null,turnoP=0;
+const info2=el('p',{ariaLive:'polite'},$('sPunto'));perfil.after(info2);perfil.style.touchAction='none';
+function verPerfil(i){const{z,p,paso}=perf,x=perfil.getContext('2d'),min=Math.min(...z),r=Math.max(10,Math.max(...z)-min),X=k=>k/(z.length-1)*316+2,Y=v=>120-(v-min)/r*105;perfil.width=320;perfil.height=135;
+ for(let k=1;k<z.length;k++){x.strokeStyle=`rgb(${TONOS[nivel(Math.abs(p[k]))]})`;x.lineWidth=3;x.beginPath();x.moveTo(X(k-1),Y(z[k-1]));x.lineTo(X(k),Y(z[k]));x.stroke()}
+ x.fillStyle='#888';x.font='11px system-ui';x.fillText(`${Math.round(min)}–${Math.round(min+r)} m · ${(paso*(z.length-1)/1000).toFixed(2)} km`,2,133);
+ if(i==null)return;x.fillRect(X(i),8,1,115);info2.textContent=`A ${Math.round(i*paso)} m: ${Math.round(z[i])} m de altitud, pendiente ${Math.round(p[i])} % (${NIV[nivel(Math.abs(p[i]))]}, ${p[i]>5?'subida':p[i]<-5?'bajada':'plano'}).`;
+ cursor??=new maplibregl.Marker({color:'#a855f7',scale:.6});cursor.setLngLat(perf.pts[i]).addTo(map)}
+const tocar=e=>{if(!perf)return;const r=perfil.getBoundingClientRect();verPerfil(Math.max(0,Math.min(perf.z.length-1,Math.round((e.clientX-r.left)/r.width*(perf.z.length-1)))))};
+perfil.onpointerdown=perfil.onpointermove=tocar;
+async function calcularPerfil(){const t=++turnoP;verRuta();if(ruta.length<2){perf=null;perfil.width=0;info2.textContent='';res.textContent=ruta.length?'Toca el siguiente punto.':'';return}
+ const tr=ruta.slice(1).map((b,i)=>metros(ruta[i],b)),total=tr.reduce((a,b)=>a+b),n=Math.max(2,Math.min(400,Math.round(total/25))),paso=total/n;
+ const pts=Array.from({length:n+1},(_,k)=>{let d=paso*k,i=0;while(i<tr.length-1&&d>tr[i])d-=tr[i++];const f=Math.min(1,d/(tr[i]||1));return[0,1].map(c=>ruta[i][c]+(ruta[i+1][c]-ruta[i][c])*f)});
+ res.textContent='Calculando perfil…';
+ try{const z=await Promise.all(pts.map(cota));if(t!==turnoP)return;const w=Math.max(1,Math.round(30/paso)),p=z.map((_,k)=>{const a=Math.max(0,k-w),b=Math.min(n,k+w);return(z[b]-z[a])/((b-a)*paso||1)*100});
+  let sube=0,baja=0;const tipo=[0,0,0];let ref=z[0];for(const v of z){if(v-ref>3){sube+=v-ref;ref=v}else if(ref-v>3){baja+=ref-v;ref=v}}p.slice(1).forEach(v=>tipo[v>5?0:v<-5?1:2]++);
+  perf={z,p,paso,pts};res.textContent=`Distancia horizontal ${(total/1000).toFixed(2)} km. Desnivel +${Math.round(sube)} / −${Math.round(baja)} m. Subida ${Math.round(tipo[0]/n*100)} %, bajada ${Math.round(tipo[1]/n*100)} %, plano ${Math.round(tipo[2]/n*100)} %.`+(ruta.length>2?` Área si se cierra: ${(area(ruta)/1e4).toFixed(1)} ha.`:'');verPerfil()}
+ catch(e){if(t===turnoP)res.textContent='No se pudo leer el relieve. Revisa la conexión.'}}
+punto=ll=>{ruta.push([ll.lng,ll.lat]);calcularPerfil()};
+el('button',{textContent:'↩️ Quitar último punto de la línea',onclick:()=>{ruta.pop();calcularPerfil()}},$('sPunto'));
+el('button',{textContent:'Borrar línea',onclick:()=>{ruta=[];cursor?.remove();calcularPerfil()}},$('sPunto'));
+// Hidrología: relleno de depresiones (priority-flood), dirección D8 y área aportante
+function drenaje(z,n){const N2=n*n,f=Float64Array.from(z),visto=new Uint8Array(N2),h=[],orden=[];
+ const mete=k=>{visto[k]=1;let i=h.push(k)-1;while(i){const p=(i-1)>>1;if(f[h[p]]<=f[k])break;h[i]=h[p];i=p}h[i]=k};
+ const saca=()=>{const top=h[0],u=h.pop();if(h.length){let i=0;for(;;){let a=2*i+1;if(a>=h.length)break;if(a+1<h.length&&f[h[a+1]]<f[h[a]])a++;if(f[u]<=f[h[a]])break;h[i]=h[a];i=a}h[i]=u}return top};
+ const vec=k=>{const r=[],i=k%n,j=k/n|0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)if((a||b)&&i+a>=0&&i+a<n&&j+b>=0&&j+b<n)r.push([k+b*n+a,Math.hypot(a,b)]);return r};
+ for(let k=0;k<N2;k++)if(k<n||k>=N2-n||k%n===0||k%n===n-1)mete(k);
+ while(h.length){const k=saca();orden.push(k);for(const[v]of vec(k))if(!visto[v]){f[v]=Math.max(f[v],f[k]+.01);mete(v)}}
+ const hacia=new Int32Array(N2).fill(-1),acc=new Float32Array(N2).fill(1),don=new Uint8Array(N2);
+ for(let i=orden.length-1;i>=0;i--){const k=orden[i];if(k<n||k>=N2-n||k%n===0||k%n===n-1)continue;let m=0;for(const[v,d]of vec(k)){const s=(f[k]-f[v])/d;if(s>m){m=s;hacia[k]=v}}if(hacia[k]>=0)acc[hacia[k]]+=acc[k]}
+ return{hacia,acc,don,nudos:u=>{don.fill(0);acc.forEach((a,k)=>{if(a>=u&&hacia[k]>=0)don[hacia[k]]++});return[...don.keys()].filter(k=>don[k]>=2)}}}
+// Capas sobre la malla de 6 x 6 km
+titulo($('sPunto'),'🗺️ Capas del terreno (6×6 km)');
+const umbral=el('input',{type:'number',value:10,min:2},el('label',{textContent:'Área mínima para marcar drenaje (ha)'},$('sPunto')));
+let base22=null;const activas={},leyenda=el('p',{},$('sPunto'));
+async function malla(){if(!P)throw Error('punto');const k=P.lng+','+P.lat;if(base22?.k!==k){const t=await terreno(P.lng,P.lat);base22={k,t,h:drenaje(t.z,N),lat:P.lat,lng:P.lng}}return base22}
+const local=(z,k,r)=>{let s=0,c=0;const i=k%N,j=k/N|0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(i+a>=0&&i+a<N&&j+b>=0&&j+b<N){s+=z[k+b*N+a];c++}return z[k]-s/c};
+const grad=(z,k)=>[(z[k+1]-z[k-1])/(2*CEL),(z[k-N]-z[k+N])/(2*CEL)];
+const COLOR={
+ pend:({t},k)=>{const[x,y]=grad(t.z,k);return[...TONOS[nivel(Math.hypot(x,y)*100)],150]},
+ orient:({t},k)=>{const[x,y]=grad(t.z,k);if(Math.hypot(x,y)<.05)return;const a=(Math.atan2(x,y)*180/Math.PI+540)%360;return[[220,38,38,140],[250,204,21,140],[37,99,235,140],[249,115,22,140]][Math.round(a/90)%4]},
+ hidro:({t,h},k)=>{const a=h.acc[k]*CEL*CEL/1e4;if(a>=+umbral.value)return local(t.z,k,5)<-20?[126,34,206,255]:[29,78,216,255];if(h.acc[k]<=2&&local(t.z,k,5)>8)return[146,64,14,220]},
+ conv:({t},k)=>local(t.z,k,2)<-2?[6,182,212,150]:undefined,
+ visual:({t},k)=>{const d=local(t.z,k,5);if(Math.abs(d)>8)return d<0?[37,99,235,150]:[180,83,9,150]}};
+const NOMBRE={pend:'Pendiente',orient:'Orientación de laderas',hidro:'Drenaje, divisorias y nudos (hidrológico)',conv:'Convergencia del terreno',visual:'Quebradas y lomas (aproximación visual)'};
+const LEY={pend:'Pendiente: verde suave, amarillo moderada, naranjo fuerte, rojo muy pronunciada (rangos de arriba, orientativos).',orient:'Laderas: rojo norte, amarillo este, azul sur, naranjo oeste. Plano (<5 %) sin color.',hidro:'Azul: vaguada o quebrada. Morado: encajonada (posible cañón). Café: divisoria probable. Puntos blancos: nudos.',conv:'Celeste: sectores cóncavos donde converge el terreno.',visual:'Azul bajo y café alto respecto de 250 m a la redonda. No es análisis hidrológico.'};
+let marcasN=[];
+async function capa(id){const on=activas[id].checked;if(id==='hidro'){marcasN.forEach(m=>m.remove());marcasN=[]}
+ leyenda.textContent=Object.keys(activas).filter(k=>activas[k].checked).map(k=>LEY[k]).join(' ');
+ if(!on){map.getLayer('c_'+id)&&map.setLayoutProperty('c_'+id,'visibility','none');return}
+ try{const d=await malla(),c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);
+  for(let j=5;j<N-5;j++)for(let i=5;i<N-5;i++){const col=COLOR[id](d,j*N+i);if(col)im.data.set(col,(j*N+i)*4)}x.putImageData(im,0,0);
+  if(!activas[id].checked)return;const[o,s,e,n]=d.t.box,q={url:c.toDataURL(),coordinates:[[o,n],[e,n],[e,s],[o,s]]},src='c_'+id;
+  if(map.getSource(src))map.getSource(src).updateImage(q);else{map.addSource(src,{type:'image',...q});map.addLayer({id:src,type:'raster',source:src,paint:{'raster-resampling':'nearest'}})}map.setLayoutProperty(src,'visibility','visible');
+  if(id==='hidro'){const u=+umbral.value*1e4/(CEL*CEL);marcasN.forEach(m=>m.remove());marcasN=d.h.nudos(u).filter(k=>{const i=k%N,j=k/N|0;return i>5&&j>5&&i<N-6&&j<N-6}).slice(0,40).map(k=>new maplibregl.Marker({color:'#ffffff',scale:.5}).setLngLat([d.t.O+(k%N)*d.t.dx,d.t.Nn-(k/N|0)*d.t.dy]).addTo(map))}
+  origen.textContent=`Capas calculadas alrededor de ${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}.`}
+ catch(e){activas[id].checked=false;alert(e.message==='punto'?'Primero toca el mapa.':'No se pudo leer el relieve.')}}
+Object.entries(NOMBRE).forEach(([id,t])=>{const l=el('label',{},$('sPunto'));activas[id]=el('input',{type:'checkbox',onchange:()=>capa(id)},l);l.append(' '+t)});
+const origen=el('p',{},$('sPunto'));const refrescar=()=>Object.keys(activas).forEach(k=>activas[k].checked&&capa(k));
+el('button',{textContent:'Recalcular capas en el punto marcado',onclick:refrescar},$('sPunto'));umbral.onchange=refrescar;lim.forEach(l=>l.onchange=refrescar);
+// Caminos, puentes, portones y agua (OpenStreetMap)
+FUENTES.push(['Caminos y agua (OSM)','overpass']);
+const osmOn=el('label',{},$('sPunto')),osm=el('input',{type:'checkbox'},osmOn),osmT=el('p',{},$('sPunto'));osmOn.append(' Caminos, puentes, portones y puntos de agua');
+const IDS=['o_l','o_p'];
+osm.onchange=async()=>{IDS.forEach(i=>map.getLayer(i)&&map.setLayoutProperty(i,'visibility','none'));if(!osm.checked){osmT.textContent='';return}if(!P){osm.checked=false;return alert('Primero toca el mapa.')}
+ const dy=.027,dx=dy/Math.cos(P.lat*Math.PI/180),bb=[P.lat-dy,P.lng-dx,P.lat+dy,P.lng+dx].map(v=>v.toFixed(5));osmT.textContent='Consultando OpenStreetMap…';
+ try{const q=`[out:json][timeout:30][bbox:${bb}];(way[highway];way[waterway];way[natural=water];node[barrier=gate];node[amenity=water_point];nwr[emergency~"fire_hydrant|water_tank|suction_point"];);out geom 2500;`,r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(40000)});if(!r.ok)throw Error();const j=await r.json();
+  const features=j.elements.map(e=>{const t=e.tags||{},tipo=t.bridge&&t.bridge!=='no'?'puente':t.highway?'camino':t.barrier?'porton':'agua',c=e.geometry?.map(p=>[p.lon,p.lat]),pt=e.lat!=null?[e.lon,e.lat]:e.bounds?[(e.bounds.minlon+e.bounds.maxlon)/2,(e.bounds.minlat+e.bounds.maxlat)/2]:null;return(c||pt)&&{type:'Feature',properties:{tipo},geometry:c?{type:'LineString',coordinates:c}:{type:'Point',coordinates:pt}}}).filter(Boolean),data={type:'FeatureCollection',features};
+  const col=['match',['get','tipo'],'camino','#ffffff','puente','#f43f5e','porton','#facc15','#22d3ee'];
+  if(map.getSource('osm'))map.getSource('osm').setData(data);else{map.addSource('osm',{type:'geojson',data,attribution:'© OpenStreetMap'});map.addLayer({id:'o_l',type:'line',source:'osm',filter:['==','$type','LineString'],paint:{'line-color':col,'line-width':2.5}});map.addLayer({id:'o_p',type:'circle',source:'osm',filter:['==','$type','Point'],paint:{'circle-color':col,'circle-radius':6,'circle-stroke-width':2}})}
+  IDS.forEach(i=>map.getLayer(i)&&map.setLayoutProperty(i,'visibility','visible'));
+  osmT.textContent=`${features.length} elementos. Blanco camino, rojo puente, amarillo portón, celeste agua. Fuente: OpenStreetMap, base al ${new Date(j.osm3s.timestamp_osm_base).toLocaleString('es-CL')}. Puede faltar o estar desactualizado: confirma el acceso y el agua en terreno.`}
+ catch(e){osm.checked=false;osmT.textContent='No se pudo consultar OpenStreetMap. Intenta más tarde.'}};
+const fu=el('details',{},$('sPunto'));el('summary',{textContent:'ℹ️ Datos topográficos: origen y resolución'},fu);
+['Elevación: Terrain Tiles (formato Terrarium) en AWS. En Chile proviene principalmente de SRTM de la NASA, de unos 30 m, medido en febrero de 2000.','Las capas se calculan en una malla de 50 m, por lo que no muestran quebradas pequeñas, cortes de camino ni cambios posteriores.','El drenaje rellena depresiones y acumula flujo (D8). No indica que haya agua.'].forEach(t=>el('p',{textContent:t},fu));
 </script></body></html>
