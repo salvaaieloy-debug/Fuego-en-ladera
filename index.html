@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fuego en ladera 2.2</title>
+<title>Fuego en ladera 2.3</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icono-192.png"><meta name="theme-color" content="#14532d">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -65,7 +65,7 @@ function avisar(t){const a=document.getElementById('aviso');a.textContent=t;a.hi
 window.addEventListener('error',()=>{if(!window.maplibregl)avisar('No se pudo cargar el motor de mapas. Abre este archivo en Chrome o Safari con internet, no en la vista previa del chat.');else avisar('El mapa no pudo iniciar. Prueba en Chrome con la aceleración gráfica activada.')},true);
 </script>
 <aside>
-<h1 class="marca"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#14532d"/><path d="M4 31l11-15 7 9 5-6 9 12z" fill="#4ade80"/><path d="M22 6c1 6 8 8 6 15-1 4-5 6-8 6s-8-2-8-8c0-3 2-5 3-7 0 3 2 4 3 4-1-4 1-7 4-10z" fill="#fb923c"/></svg>Fuego en ladera 2.2</h1>
+<h1 class="marca"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#14532d"/><path d="M4 31l11-15 7 9 5-6 9 12z" fill="#4ade80"/><path d="M22 6c1 6 8 8 6 15-1 4-5 6-8 6s-8-2-8-8c0-3 2-5 3-7 0 3 2 4 3 4-1-4 1-7 4-10z" fill="#fb923c"/></svg>Fuego en ladera 2.3</h1>
 <select id="zona" aria-label="Zona">
 <option value="-71.55,-33.05">Valparaíso y Viña del Mar</option>
 <option value="-70.55,-33.45">Santiago, precordillera</option>
@@ -225,7 +225,7 @@ function propagar(t,f,h0,dur){const T=new Float32Array(N*N).fill(Infinity),L=new
  const push=(k,c)=>{let i=h.push([k,c])-1;while(i){const p=(i-1)>>1;if(h[p][0]<=k)break;[h[i],h[p]]=[h[p],h[i]];i=p}};
  const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){let a=2*i+1;if(a>=h.length)break;if(a+1<h.length&&h[a+1][0]<h[a][0])a++;if(h[i][0]<=h[a][0])break;[h[i],h[a]]=[h[a],h[i]];i=a}}return top};
  const seg=[];lineas.forEach(l=>{const q=l.pts.map(([o,a])=>[(o-t.O)/t.dx,(t.Nn-a)/t.dy]);for(let k=1;k<q.length;k++)seg.push([q[k-1],q[k],l.w])});let saltos=0,detenido=0;
- const ini=(N*N-1)/2,ext=$('esc').value==='ext',vivo=+$('vivo').value,w=P.w;T[ini]=0;push(0,ini);
+ const ini=(N*N-1)/2,ext=$('esc').value==='ext',vivo=+$('vivo').value,w=P.w;T[ini]=0;push(0,ini);for(const s of secundarios)if(f[s.k]&&s.t<T[s.k]){T[s.k]=s.t;push(s.t,s.k)}
  while(h.length){const[t0,c]=pop();if(t0>T[c]||t0>dur||!f[c])continue;const i=c%N,j=c/N|0;if(!i||!j||i==N-1||j==N-1)continue;
   const man=$('esc').value==='man',hr=Math.min(w.time.length-1,h0+(t0/60|0)),Tm=man?+$('mT').value:ext?35:w.temperature_2m[hr],H=man?Math.min(100,Math.max(0,+$('mH').value)):ext?15:w.relative_humidity_2m[hr],Vv=man?Math.max(0,+$('mV').value):ext?45:w.wind_speed_10m[hr],D=man?+$('mD').value:w.wind_direction_10m[hr];
   const gx=(t.z[c+1]-t.z[c-1])/(2*CEL),gy=(t.z[c-N]-t.z[c+N])/(2*CEL),m=Math.max(.02,hum(Tm,H)-(gy<-.15?.01:0));
@@ -244,7 +244,7 @@ function dibujar(min){const c=document.createElement('canvas');c.width=c.height=
  $('res').innerHTML=`<p><b>${(min/60).toFixed(1)} h:</b> ${Math.round(n*CEL*CEL/1e4)} ha. Avance máx. ${Math.round(V)} m/min, llama máx. ${L.toFixed(1)} m.</p>`+(L>2.4?'<p class="al">Llamas sobre 2,4 m: ataque directo no viable.</p>':'')+(borde?'<p class="al">El fuego salió del área de 6 km: la superficie está subestimada.</p>':'')+(G.r.saltos?'<p class="al">Las llamas superan la línea en algún sector: ensánchala o refuérzala.</p>':G.r.detenido?'<p><b>La línea frenó el frente donde la tocó.</b> Revisa si la rodea por los extremos.</p>':'')+(G.t.veg?'':'<p class="al">No se pudo leer la vegetación: se usa un solo combustible.</p>')}
 $('sim').onclick=async()=>{if(!P){$('res').textContent='Primero toca el mapa para elegir el punto de inicio.';return}
  parar();$('res').textContent='Calculando…';
- try{const t=await terreno(P.lng,P.lat),f=comb(t),dur=+$('dur').value*60;G={t,f,r:propagar(t,f,+$('h').value,dur)};
+ try{const t=await terreno(P.lng,P.lat),f=comb(t),dur=+$('dur').value*60;secundarios=[];G={t,f,P,h0:+$('h').value,r:propagar(t,f,+$('h').value,dur)};
   if(!f[(N*N-1)/2]){$('res').textContent='Ese punto no tiene combustible. Elige otro.';return}
   $('t').max=dur;player.hidden=false;minuto=0;animar()}
  catch(e){$('res').textContent='No se pudo simular: fallaron los datos de relieve. Revisa la conexión.'}};
@@ -756,4 +756,40 @@ osm.onchange=async()=>{IDS.forEach(i=>map.getLayer(i)&&map.setLayoutProperty(i,'
  catch(e){osm.checked=false;osmT.textContent='No se pudo consultar OpenStreetMap. Intenta más tarde.'}};
 const fu=el('details',{},$('sPunto'));el('summary',{textContent:'ℹ️ Datos topográficos: origen y resolución'},fu);
 ['Elevación: Terrain Tiles (formato Terrarium) en AWS. En Chile proviene principalmente de SRTM de la NASA, de unos 30 m, medido en febrero de 2000.','Las capas se calculan en una malla de 50 m, por lo que no muestran quebradas pequeñas, cortes de camino ni cambios posteriores.','El drenaje rellena depresiones y acumula flujo (D8). No indica que haya agua.'].forEach(t=>el('p',{textContent:t},fu));
+// CENTRO DE OPERACIONES, etapa 1. Todo lo que se ve aquí es simulado.
+let secundarios=[];
+grupos['Mando']=[];const ops=el('section',{id:'sMando',hidden:true},panel);
+el('button',{id:'pMando',innerHTML:'<span aria-hidden="true">🛰️</span>Mando',onclick:()=>pestana('Mando')},nav);
+titulo(ops,'🛰️ Centro de Operaciones');
+el('p',{textContent:'1) Toca el mapa para marcar el origen. 2) Ajusta combustible y clima en Fuego. 3) Inicia.'},ops);
+const marcaSim=el('div',{id:'marcaSim',hidden:true,textContent:'SIMULACIÓN · no es un incendio real'},map.getContainer());
+const boton11=(t,f)=>el('button',{textContent:t,onclick:f},ops);
+const sinSim=()=>{if(!G){alert('Primero inicia un ejercicio.');return true}return false};
+boton11('⚙️ Condiciones del ejercicio',()=>pestana('Fuego'));
+boton11('▶️ Iniciar ejercicio',()=>{if(!P)return alert('Primero toca el mapa para marcar el origen.');$('sim').click()});
+boton11('⏯️ Pausar / continuar',()=>sinSim()||$('play').click());
+boton11('⏮️ Reiniciar',()=>{if(sinSim())return;irA(0);animar()});
+el('option',{value:10,textContent:'Muy rápido'},$('vel'));
+const panelOps=el('div',{ariaLive:'off'},ops);
+boton11('🔥 Agregar foco secundario (lo decides tú)',()=>{if(sinSim())return;parar();const t=minuto;
+ colocar=ll=>{colocar=null;const i=Math.round((ll.lng-G.t.O)/G.t.dx),j=Math.round((G.t.Nn-ll.lat)/G.t.dy);
+  if(i<1||j<1||i>N-2||j>N-2||!G.f[j*N+i])return alert('Ese punto está fuera del área de 6 km o no tiene combustible.');
+  secundarios.push({k:j*N+i,t});const antes=P;P=G.P;G={...G,r:propagar(G.t,G.f,G.h0,+$('t').max)};P=antes;irA(t)};
+ alert('Toca el mapa donde aparece el foco, en el minuto '+Math.round(t)+'.')});
+boton11('🌿 Mostrar u ocultar vegetación',()=>$('veg').click());
+boton11('🧭 Vista 3D inclinada',()=>map.easeTo({pitch:map.getPitch()>30?0:65}));
+const visible=v=>{['sim','vivo_per'].forEach(i=>map.getLayer(i)&&map.setLayoutProperty(i,'visibility',v?'visible':'none'));marcaSim.hidden=!v};
+boton11('🙈 Quitar simulación del mapa',()=>{parar();visible(false);player.hidden=true});
+el('p',{textContent:'Colores: amarillo frente activo (últimos 20 min); naranjo llama hasta 1,2 m; rojo hasta 2,4 m; rojo oscuro sobre 2,4 m. Borde blanco: perímetro.'},ops);
+el('p',{textContent:'Límites: propagación de superficie (Rothermel 1972, combustibles Anderson 1982), malla de 50 m. No calcula pavesas: los focos secundarios son los que tú pones. Sin fuego de copas ni combate. No validado en Chile.'},ops);
+function bordes(min){const[o,,,n]=G.t.box,dx=G.t.dx,dy=G.t.dy,seg=[],T=G.r.T;for(let k=0;k<N*N;k++){if(!(T[k]<=min))continue;const x=o+(k%N)*dx,y=n-(k/N|0)*dy;
+  if(!(T[k-1]<=min))seg.push([[x,y],[x,y-dy]]);if(!(T[k+1]<=min))seg.push([[x+dx,y],[x+dx,y-dy]]);if(!(T[k-N]<=min))seg.push([[x,y],[x+dx,y]]);if(!(T[k+N]<=min))seg.push([[x,y-dy],[x+dx,y-dy]])}return seg}
+const dibujarV4=dibujar;dibujar=m=>{dibujarV4(m);const seg=bordes(m),data={type:'Feature',geometry:{type:'MultiLineString',coordinates:seg}};
+ if(map.getSource('vivo_per'))map.getSource('vivo_per').setData(data);else{map.addSource('vivo_per',{type:'geojson',data});map.addLayer({id:'vivo_per',type:'line',source:'vivo_per',paint:{'line-color':'#fff','line-width':2}})}
+ visible(true);let n=0,L=0,V=0;G.r.T.forEach((t,k)=>{if(t<=m){n++;L=Math.max(L,G.r.L[k]);V=Math.max(V,G.r.V[k])}});
+ const w=G.P.w,h=Math.min(w.time.length-1,G.h0+(m/60|0)),e=$('esc').value;
+ const clima=e==='man'?`SIMULADO (manual): ${$('mT').value} °C, HR ${$('mH').value} %, viento ${$('mV').value} km/h`:e==='ext'?'SIMULADO (extremo): 35 °C, HR 15 %, viento 45 km/h':`${climaFecha?'HISTÓRICO (modelo)':'PRONOSTICADO'}: ${w.temperature_2m[h]} °C, HR ${w.relative_humidity_2m[h]} %, viento ${w.wind_speed_10m[h]} km/h del ${rumbo(w.wind_direction_10m[h])}`;
+ panelOps.innerHTML='<table>'+[['Tiempo',Math.floor(m/60)+' h '+Math.floor(m%60)+' min'],['Superficie afectada',Math.round(n*CEL*CEL/1e4)+' ha'],['Borde del área (malla)',(seg.length*CEL/1000).toFixed(1)+' km'],['Avance máximo',Math.round(V)+' m/min'],['Llama máxima',L.toFixed(1)+' m'],['Focos secundarios puestos',secundarios.filter(f=>f.t<=m).length]].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')+'</table>';
+ el('p',{textContent:clima},panelOps)};
+el('style',{textContent:'nav{grid-template-columns:repeat(7,1fr)!important}nav button{font-size:9px!important;padding:2px 0!important}#marcaSim{position:absolute;left:50%;transform:translateX(-50%);top:54px;z-index:4;padding:4px 10px;border-radius:99px;background:#7c2d12;color:#fff;font:700 11px system-ui;white-space:nowrap;pointer-events:none}#marcaSim[hidden]{display:none}'},document.head);
 </script></body></html>
